@@ -1,0 +1,6106 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker API"
+  version: "1.0.0"
+  description: "Contrato OpenAPI centralizado para los microservicios de GameTracker. Las solicitudes pasan por el API Gateway."
+servers:
+  -
+    url: "http://localhost:8080"
+    description: "API Gateway local"
+tags:
+  -
+    name: "Cuenta"
+  -
+    name: "Administración"
+  -
+    name: "Perfiles"
+  -
+    name: "Videojuegos"
+  -
+    name: "Amistades"
+  -
+    name: "Favoritos"
+  -
+    name: "Notificaciones"
+  -
+    name: "Logros"
+  -
+    name: "Reseñas"
+  -
+    name: "Rankings"
+  -
+    name: "Moderación"
+  -
+    name: "Salud"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/api/auth/login":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "login"
+      summary: "Iniciar sesión"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                  format: "password"
+              required:
+                - "email"
+                - "password"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  token:
+                    type: "string"
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "token"
+                  - "user"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/register":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "register"
+      summary: "Registrar una cuenta"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+              required:
+                - "email"
+                - "password"
+                - "username"
+                - "name"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+                image:
+                  type: "string"
+                  format: "binary"
+                  description: "JPG o PNG. Límite predeterminado de 5 MiB."
+              required:
+                - "email"
+                - "password"
+                - "username"
+                - "name"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "201":
+          description: "Cuenta creada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                  verification:
+                    $ref: "#/components/schemas/Verification"
+                required:
+                  - "user"
+                  - "verification"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/forgot-password":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "forgotPassword"
+      summary: "Solicitar un código de recuperación"
+      description: "Devuelve el mismo mensaje para una dirección registrada o desconocida."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+              required:
+                - "email"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/reset-password":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "resetPassword"
+      summary: "Restablecer la contraseña"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                code:
+                  type: "string"
+                  pattern: "^[0-9]{6}$"
+                  example: "012345"
+                token:
+                  type: "string"
+                  pattern: "^[0-9]{6}$"
+                  example: "012345"
+                  description: "Alias de code."
+                password:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+              required:
+                - "password"
+              anyOf:
+                -
+                  required:
+                    - "code"
+                -
+                  required:
+                    - "token"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/change-password":
+    put:
+      tags:
+        - "Cuenta"
+      operationId: "changePassword"
+      summary: "Cambiar la contraseña"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                currentPassword:
+                  type: "string"
+                  format: "password"
+                newPassword:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+              required:
+                - "currentPassword"
+                - "newPassword"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/username":
+    put:
+      tags:
+        - "Cuenta"
+      operationId: "updateUsername"
+      summary: "Cambiar el nombre de usuario"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+              required:
+                - "username"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "user"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/me":
+    get:
+      tags:
+        - "Cuenta"
+      operationId: "getCurrentUser"
+      summary: "Consultar mi cuenta"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "user"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/me/profile":
+    patch:
+      tags:
+        - "Cuenta"
+      operationId: "updateProfile"
+      summary: "Actualizar mi perfil"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+              minProperties: 1
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+                image:
+                  type: "string"
+                  format: "binary"
+                  description: "JPG o PNG. Límite predeterminado de 5 MiB."
+              minProperties: 1
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "user"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/me/profile-image":
+    delete:
+      tags:
+        - "Cuenta"
+      operationId: "removeProfileImage"
+      summary: "Eliminar mi foto de perfil"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                        pattern: "^[0-9a-fA-F]{24}$"
+                      profileImage:
+                        type: "string"
+                        nullable: true
+                required:
+                  - "data"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/email-verification/resend":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "resendVerification"
+      summary: "Enviar otro código de verificación"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Verification"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "429":
+          description: "Debes esperar antes de solicitar otro código."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "503":
+          description: "El servicio de correo no está disponible."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/email-verification/verify":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "verifyEmail"
+      summary: "Verificar el correo electrónico"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                code:
+                  type: "string"
+                  pattern: "^[0-9]{6}$"
+                  example: "012345"
+              required:
+                - "code"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Verification"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/stats":
+    get:
+      tags:
+        - "Administración"
+      operationId: "getAdminStats"
+      summary: "Consultar estadísticas de administración"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      users:
+                        type: "object"
+                        additionalProperties: true
+                      moderation:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      reviews:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      favorites:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      friends:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      games:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      unavailableServices:
+                        type: "array"
+                        items:
+                          type: "string"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/status":
+    get:
+      tags:
+        - "Administración"
+      operationId: "getAccountStatus"
+      summary: "Consultar el estado de una cuenta"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AccountStatus"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/search":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "searchUsers"
+      summary: "Buscar usuarios"
+      parameters:
+        -
+          name: "q"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/PublicProfile"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/admin/search":
+    get:
+      tags:
+        - "Administración"
+      operationId: "searchAdminUsers"
+      summary: "Buscar usuarios como administrador"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "q"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/admin/users/{authId}":
+    get:
+      tags:
+        - "Administración"
+      operationId: "getAdminUser"
+      summary: "Consultar un usuario como administrador"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminUser"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/{username}":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "getProfileByUsername"
+      summary: "Consultar un perfil por nombre de usuario"
+      parameters:
+        -
+          name: "username"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ProfileDetails"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/{authId}/profile":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "getProfileById"
+      summary: "Consultar un perfil por ID"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ProfileDetails"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/{authId}/profile-image":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "getProfileImage"
+      summary: "Descargar una foto de perfil"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "image/jpeg":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/png":
+              schema:
+                type: "string"
+                format: "binary"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/unban":
+    patch:
+      tags:
+        - "Administración"
+      operationId: "unbanUser"
+      summary: "Reactivar una cuenta"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminUser"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/{action}":
+    patch:
+      tags:
+        - "Administración"
+      operationId: "moderateUser"
+      summary: "Suspender o banear una cuenta"
+      description: "Requiere una cuenta activa con rol ADMIN. Para suspend, envía suspendedUntil con una fecha futura. Para ban, el cuerpo es opcional."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+        -
+          name: "action"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            enum:
+              - "suspend"
+              - "ban"
+      requestBody:
+        required: false
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                reason:
+                  type: "string"
+                  maxLength: 2000
+                  nullable: true
+                suspendedUntil:
+                  type: "string"
+                  format: "date-time"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                        pattern: "^[0-9a-fA-F]{24}$"
+                      accountStatus:
+                        type: "string"
+                        enum:
+                          - "ACTIVE"
+                          - "SUSPENDED"
+                          - "BANNED"
+                      suspendedUntil:
+                        type: "string"
+                        format: "date-time"
+                        nullable: true
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/profile-photo":
+    delete:
+      tags:
+        - "Administración"
+      operationId: "removeUserPhoto"
+      summary: "Eliminar la foto de perfil de un usuario"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                        pattern: "^[0-9a-fA-F]{24}$"
+                      profileImage:
+                        type: "string"
+                        nullable: true
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/dashboard":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getDashboard"
+      summary: "Consultar el panel de videojuegos"
+      parameters:
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+        -
+          name: "genres"
+          in: "query"
+          required: false
+          schema:
+            type: "array"
+            items:
+              type: "string"
+            minItems: 1
+            maxItems: 10
+            example:
+              - "Action"
+              - "Adventure"
+              - "RPG"
+              - "Strategy"
+          style: "form"
+          explode: false
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  popular:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+                  byGenre:
+                    type: "object"
+                    additionalProperties:
+                      type: "array"
+                      items:
+                        $ref: "#/components/schemas/Game"
+                  genres:
+                    type: "array"
+                    items:
+                      type: "string"
+                  limit:
+                    type: "integer"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/admin/stats":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getGamesStats"
+      summary: "Consultar estadísticas de videojuegos"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                required:
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/search":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "searchGames"
+      summary: "Buscar videojuegos"
+      parameters:
+        -
+          name: "q"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  query:
+                    type: "string"
+                  source:
+                    type: "string"
+                    enum:
+                      - "cache"
+                      - "igdb"
+                  results:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/popular":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getPopularGames"
+      summary: "Listar videojuegos populares"
+      parameters:
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  source:
+                    type: "string"
+                    enum:
+                      - "cache"
+                      - "igdb"
+                  results:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/by-genre/{genre}":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getGamesByGenre"
+      summary: "Listar videojuegos por género"
+      parameters:
+        -
+          name: "genre"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  genre:
+                    type: "string"
+                  source:
+                    type: "string"
+                    enum:
+                      - "cache"
+                      - "igdb"
+                  results:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/{igdbId}":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getGameById"
+      summary: "Consultar un videojuego"
+      parameters:
+        -
+          name: "igdbId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/admin/stats":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriendsStats"
+      summary: "Consultar estadísticas de amistades"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/user/{authId}/summary":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriendsSummary"
+      summary: "Consultar el resumen de amistades"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  authId:
+                    type: "string"
+                  friendsCount:
+                    type: "integer"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/user/{authId}":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getPublicFriends"
+      summary: "Listar amistades de un usuario"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Friend"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests":
+    post:
+      tags:
+        - "Amistades"
+      operationId: "sendFriendRequest"
+      summary: "Enviar una solicitud de amistad"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                receiverAuthId:
+                  type: "string"
+              required:
+                - "receiverAuthId"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/FriendRequest"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/incoming":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getIncomingFriendRequests"
+      summary: "Listar solicitudes recibidas"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/FriendRequest"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/outgoing":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getOutgoingFriendRequests"
+      summary: "Listar solicitudes enviadas"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/FriendRequest"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/{requestId}/accept":
+    put:
+      tags:
+        - "Amistades"
+      operationId: "acceptFriendRequest"
+      summary: "Aceptar una solicitud de amistad"
+      parameters:
+        -
+          name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/FriendRequest"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/{requestId}/reject":
+    put:
+      tags:
+        - "Amistades"
+      operationId: "rejectFriendRequest"
+      summary: "Rechazar una solicitud de amistad"
+      parameters:
+        -
+          name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/FriendRequest"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/{requestId}":
+    delete:
+      tags:
+        - "Amistades"
+      operationId: "cancelFriendRequest"
+      summary: "Cancelar una solicitud de amistad"
+      parameters:
+        -
+          name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriends"
+      summary: "Listar mis amistades"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Friend"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/{otherAuthId}/status":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriendshipStatus"
+      summary: "Consultar el estado de una relación"
+      parameters:
+        -
+          name: "otherAuthId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                  relationship:
+                    type: "object"
+                    nullable: true
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/{friendAuthId}":
+    delete:
+      tags:
+        - "Amistades"
+      operationId: "removeFriend"
+      summary: "Eliminar una amistad"
+      parameters:
+        -
+          name: "friendAuthId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/favorites/admin/stats":
+    get:
+      tags:
+        - "Favoritos"
+      operationId: "getFavoritesStats"
+      summary: "Consultar estadísticas de favoritos"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/favorites":
+    post:
+      tags:
+        - "Favoritos"
+      operationId: "addFavorite"
+      summary: "Agregar un videojuego a favoritos"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                igdbId:
+                  type: "integer"
+                  minimum: 1
+              required:
+                - "igdbId"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Favorite"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    get:
+      tags:
+        - "Favoritos"
+      operationId: "getFavorites"
+      summary: "Listar mis favoritos"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Favorite"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/favorites/user/{authId}":
+    get:
+      tags:
+        - "Favoritos"
+      operationId: "getUserFavorites"
+      summary: "Listar favoritos de un usuario"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Favorite"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/favorites/{igdbId}":
+    delete:
+      tags:
+        - "Favoritos"
+      operationId: "removeFavorite"
+      summary: "Quitar un videojuego de favoritos"
+      parameters:
+        -
+          name: "igdbId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/notifications":
+    get:
+      tags:
+        - "Notificaciones"
+      operationId: "getNotifications"
+      summary: "Listar mis notificaciones"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "all"
+              - "read"
+              - "unread"
+            default: "all"
+        -
+          name: "type"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Notification"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    post:
+      tags:
+        - "Notificaciones"
+      operationId: "createNotification"
+      summary: "Crear una notificación"
+      description: "Requiere el rol ADMIN."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                recipientAuthId:
+                  type: "string"
+                actorAuthId:
+                  type: "string"
+                type:
+                  type: "string"
+                  maxLength: 80
+                title:
+                  type: "string"
+                  maxLength: 140
+                body:
+                  type: "string"
+                  maxLength: 1000
+                metadata:
+                  type: "object"
+                eventId:
+                  type: "string"
+                  maxLength: 255
+              required:
+                - "recipientAuthId"
+                - "type"
+                - "title"
+                - "body"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Notification"
+                  status:
+                    type: "integer"
+                    enum:
+                      - 201
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/notifications/unread-count":
+    get:
+      tags:
+        - "Notificaciones"
+      operationId: "getUnreadCount"
+      summary: "Contar notificaciones sin leer"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  unreadCount:
+                    type: "integer"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/notifications/read-all":
+    put:
+      tags:
+        - "Notificaciones"
+      operationId: "markAllNotificationsRead"
+      summary: "Marcar todas las notificaciones como leídas"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  updated:
+                    type: "integer"
+                  notifications:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Notification"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/notifications/{notificationId}/read":
+    put:
+      tags:
+        - "Notificaciones"
+      operationId: "markNotificationRead"
+      summary: "Marcar una notificación como leída"
+      parameters:
+        -
+          name: "notificationId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Notification"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/notifications/{notificationId}":
+    delete:
+      tags:
+        - "Notificaciones"
+      operationId: "deleteNotification"
+      summary: "Eliminar una notificación"
+      parameters:
+        -
+          name: "notificationId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/achievements":
+    get:
+      tags:
+        - "Logros"
+      operationId: "getAchievementCatalog"
+      summary: "Consultar el catálogo de logros"
+      security: []
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Achievement"
+                required:
+                  - "data"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/achievements/me":
+    get:
+      tags:
+        - "Logros"
+      operationId: "getMyAchievements"
+      summary: "Consultar mis logros"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AchievementSummary"
+                required:
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/achievements/users/{authId}":
+    get:
+      tags:
+        - "Logros"
+      operationId: "getUserAchievements"
+      summary: "Consultar los logros de un usuario"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AchievementSummary"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews":
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "createReview"
+      summary: "Crear una reseña"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                igdbId:
+                  type: "integer"
+                  minimum: 1
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "igdbId"
+                - "rating"
+                - "content"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                igdbId:
+                  type: "integer"
+                  minimum: 1
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "igdbId"
+                - "rating"
+                - "content"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Se requiere un correo electrónico verificado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+      description: "Requiere correo electrónico verificado. El campo image admite JPG o PNG, con un límite predeterminado de 5 MiB."
+  "/api/reviews/game/{igdbId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getGameReviews"
+      summary: "Listar reseñas de un videojuego"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "igdbId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviews:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Review"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                      summary:
+                        type: "object"
+                        properties:
+                          totalReviews:
+                            type: "integer"
+                          averageRating:
+                            type: "number"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/user/{authId}/summary":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getUserReviewsSummary"
+      summary: "Consultar el resumen de reseñas de un usuario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                      reviewsCount:
+                        type: "integer"
+                      totalLikesReceived:
+                        type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/user/{authId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getUserReviews"
+      summary: "Listar reseñas de un usuario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviews:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Review"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/admin/stats":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewsStats"
+      summary: "Consultar estadísticas de reseñas"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "days"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 365
+            default: 30
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 20
+            default: 5
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}/comments":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewComments"
+      summary: "Listar comentarios de una reseña"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      comments:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Comment"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "createComment"
+      summary: "Comentar una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "content"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                content:
+                  type: "string"
+                  minLength: 1
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "content"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Se requiere un correo electrónico verificado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+      description: "Requiere correo electrónico verificado. El campo image admite JPG o PNG, con un límite predeterminado de 5 MiB."
+  "/api/reviews/{reviewId}/likes":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewLikes"
+      summary: "Contar los «me gusta» de una reseña"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviewId:
+                        type: "integer"
+                        minimum: 1
+                      likesCount:
+                        type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}/like":
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "likeReview"
+      summary: "Dar «me gusta» a una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "unlikeReview"
+      summary: "Quitar mi «me gusta» de una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}/image":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewImage"
+      summary: "Descargar la imagen de una reseña"
+      security: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "image/jpeg":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/png":
+              schema:
+                type: "string"
+                format: "binary"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "addReviewImage"
+      summary: "Agregar una imagen a una reseña"
+      description: "Admite JPG o PNG. El límite predeterminado es de 5 MiB."
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "image"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviewId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                      review:
+                        $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "removeReviewImage"
+      summary: "Eliminar la imagen de una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviewId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                        nullable: true
+                      review:
+                        $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReview"
+      summary: "Consultar una reseña"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    put:
+      tags:
+        - "Reseñas"
+      operationId: "updateReview"
+      summary: "Editar una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "rating"
+                - "content"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "rating"
+                - "content"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "deleteReview"
+      summary: "Eliminar una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}/likes":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getCommentLikes"
+      summary: "Contar los «me gusta» de un comentario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      commentId:
+                        type: "integer"
+                        minimum: 1
+                      likesCount:
+                        type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}/like":
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "likeComment"
+      summary: "Dar «me gusta» a un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "unlikeComment"
+      summary: "Quitar mi «me gusta» de un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}/image":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getCommentImage"
+      summary: "Descargar la imagen de un comentario"
+      security: []
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "image/jpeg":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/png":
+              schema:
+                type: "string"
+                format: "binary"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "addCommentImage"
+      summary: "Agregar una imagen a un comentario"
+      description: "Admite JPG o PNG. El límite predeterminado es de 5 MiB."
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "image"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      commentId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                      comment:
+                        $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "removeCommentImage"
+      summary: "Eliminar la imagen de un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      commentId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                        nullable: true
+                      comment:
+                        $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getComment"
+      summary: "Consultar un comentario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    put:
+      tags:
+        - "Reseñas"
+      operationId: "updateComment"
+      summary: "Editar un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "content"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "deleteComment"
+      summary: "Eliminar un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/leaderboards/users":
+    get:
+      tags:
+        - "Rankings"
+      operationId: "getTopUsers"
+      summary: "Consultar el ranking de usuarios"
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "24h"
+              - "week"
+              - "month"
+              - "all"
+            default: "week"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      period:
+                        type: "string"
+                        enum:
+                          - "24h"
+                          - "week"
+                          - "month"
+                          - "all"
+                      limit:
+                        type: "integer"
+                        minimum: 1
+                      top:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_likes:
+                              type: "integer"
+                            comment_likes:
+                              type: "integer"
+                            total_likes:
+                              type: "integer"
+                      currentUser:
+                        type: "object"
+                        properties:
+                          rank:
+                            type: "integer"
+                            minimum: 1
+                          auth_id:
+                            type: "string"
+                          review_likes:
+                            type: "integer"
+                          comment_likes:
+                            type: "integer"
+                          total_likes:
+                            type: "integer"
+                        nullable: true
+                      currentUserEntries:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_likes:
+                              type: "integer"
+                            comment_likes:
+                              type: "integer"
+                            total_likes:
+                              type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/leaderboards/reviews":
+    get:
+      tags:
+        - "Rankings"
+      operationId: "getTopReviews"
+      summary: "Consultar el ranking de reseñas"
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "24h"
+              - "week"
+              - "month"
+              - "all"
+            default: "week"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      period:
+                        type: "string"
+                        enum:
+                          - "24h"
+                          - "week"
+                          - "month"
+                          - "all"
+                      limit:
+                        type: "integer"
+                        minimum: 1
+                      top:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            igdb_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                      currentUser:
+                        type: "object"
+                        properties:
+                          rank:
+                            type: "integer"
+                            minimum: 1
+                          auth_id:
+                            type: "string"
+                          review_id:
+                            type: "integer"
+                            minimum: 1
+                          igdb_id:
+                            type: "integer"
+                            minimum: 1
+                          likes_count:
+                            type: "integer"
+                        nullable: true
+                      currentUserEntries:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            igdb_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/leaderboards/comments":
+    get:
+      tags:
+        - "Rankings"
+      operationId: "getTopComments"
+      summary: "Consultar el ranking de comentarios"
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "24h"
+              - "week"
+              - "month"
+              - "all"
+            default: "week"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      period:
+                        type: "string"
+                        enum:
+                          - "24h"
+                          - "week"
+                          - "month"
+                          - "all"
+                      limit:
+                        type: "integer"
+                        minimum: 1
+                      top:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            comment_id:
+                              type: "integer"
+                              minimum: 1
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                      currentUser:
+                        type: "object"
+                        properties:
+                          rank:
+                            type: "integer"
+                            minimum: 1
+                          auth_id:
+                            type: "string"
+                          comment_id:
+                            type: "integer"
+                            minimum: 1
+                          review_id:
+                            type: "integer"
+                            minimum: 1
+                          likes_count:
+                            type: "integer"
+                        nullable: true
+                      currentUserEntries:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            comment_id:
+                              type: "integer"
+                              minimum: 1
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/reports":
+    post:
+      tags:
+        - "Moderación"
+      operationId: "createReport"
+      summary: "Reportar un usuario, reseña o comentario"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                targetType:
+                  type: "string"
+                  enum:
+                    - "USER"
+                    - "REVIEW"
+                    - "COMMENT"
+                targetId:
+                  oneOf:
+                    -
+                      type: "string"
+                    -
+                      type: "integer"
+                      minimum: 1
+                reason:
+                  type: "string"
+                  enum:
+                    - "SPAM"
+                    - "OFFENSIVE_CONTENT"
+                    - "HARASSMENT"
+                    - "HATE_SPEECH"
+                    - "SEXUAL_CONTENT"
+                    - "VIOLENCE"
+                    - "SPOILER"
+                    - "FAKE_PROFILE"
+                    - "INAPPROPRIATE_IMAGE"
+                    - "OTHER"
+                description:
+                  type: "string"
+                  maxLength: 5000
+              required:
+                - "targetType"
+                - "targetId"
+                - "reason"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Report"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/reports/my":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getMyReports"
+      summary: "Listar mis reportes"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reports:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Report"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getAdminReports"
+      summary: "Listar reportes de moderación"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "PENDING"
+              - "DISMISSED"
+              - "ACTION_TAKEN"
+              - "ALL"
+            default: "PENDING"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reports:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Report"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/stats":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getModerationStats"
+      summary: "Consultar estadísticas de moderación"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports/{reportId}":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getAdminReport"
+      summary: "Consultar un reporte"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "reportId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Report"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports/{reportId}/dismiss":
+    post:
+      tags:
+        - "Moderación"
+      operationId: "dismissReport"
+      summary: "Descartar un reporte"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "reportId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                note:
+                  type: "string"
+                  maxLength: 2000
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports/{reportId}/actions":
+    post:
+      tags:
+        - "Moderación"
+      operationId: "executeModerationAction"
+      summary: "Ejecutar una acción de moderación"
+      description: "Requiere el rol ADMIN. SUSPEND_USER requiere duration."
+      parameters:
+        -
+          name: "reportId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                actionType:
+                  type: "string"
+                  enum:
+                    - "DISMISS_REPORT"
+                    - "SUSPEND_USER"
+                    - "BAN_USER"
+                    - "DELETE_REVIEW"
+                    - "DELETE_COMMENT"
+                    - "REMOVE_PROFILE_IMAGE"
+                    - "REMOVE_REVIEW_IMAGE"
+                    - "REMOVE_COMMENT_IMAGE"
+                note:
+                  type: "string"
+                  maxLength: 2000
+                duration:
+                  type: "string"
+                  enum:
+                    - "1_DAY"
+                    - "3_DAYS"
+                    - "7_DAYS"
+                    - "30_DAYS"
+              required:
+                - "actionType"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "ok"
+                required:
+                  - "status"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    User:
+      type: "object"
+      properties:
+        _id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        email:
+          type: "string"
+          format: "email"
+        role:
+          type: "string"
+          enum:
+            - "USER"
+            - "ADMIN"
+        emailVerified:
+          type: "boolean"
+        accountStatus:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "SUSPENDED"
+            - "BANNED"
+    PublicProfile:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        createdAt:
+          type: "string"
+          format: "date-time"
+    ProfileDetails:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        createdAt:
+          type: "string"
+          format: "date-time"
+        reviews:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        library:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        friends:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        reviewsPagination:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        libraryPagination:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        friendsPagination:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        reviewsSummary:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        friendsSummary:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        unavailableServices:
+          type: "array"
+          items:
+            type: "string"
+    AdminUser:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        accountStatus:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "SUSPENDED"
+            - "BANNED"
+        suspendedUntil:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderationReason:
+          type: "string"
+          nullable: true
+        moderatedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderatedByAuthId:
+          type: "string"
+          nullable: true
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        email:
+          type: "string"
+          format: "email"
+        role:
+          type: "string"
+          enum:
+            - "USER"
+            - "ADMIN"
+        emailVerified:
+          type: "boolean"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+    AccountStatus:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        accountStatus:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "SUSPENDED"
+            - "BANNED"
+        suspendedUntil:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderationReason:
+          type: "string"
+          nullable: true
+        moderatedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderatedByAuthId:
+          type: "string"
+          nullable: true
+    Verification:
+      type: "object"
+      properties:
+        emailVerified:
+          type: "boolean"
+        message:
+          type: "string"
+        expiresIn:
+          type: "integer"
+          description: "Vigencia del código en segundos."
+      required:
+        - "emailVerified"
+        - "message"
+    Game:
+      type: "object"
+      properties:
+        igdbId:
+          type: "integer"
+          minimum: 1
+        name:
+          type: "string"
+          nullable: true
+        slug:
+          type: "string"
+          nullable: true
+        summary:
+          type: "string"
+          nullable: true
+        storyline:
+          type: "string"
+          nullable: true
+        firstReleaseDate:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        cover:
+          type: "object"
+          properties:
+            imageId:
+              type: "string"
+              nullable: true
+            url:
+              type: "string"
+              nullable: true
+        genres:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        platforms:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        gameModes:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        playerPerspectives:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        developers:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        publishers:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        rating:
+          type: "number"
+          nullable: true
+        ratingCount:
+          type: "integer"
+          nullable: true
+        totalRating:
+          type: "number"
+          nullable: true
+        totalRatingCount:
+          type: "integer"
+          nullable: true
+        url:
+          type: "string"
+          nullable: true
+        lastSyncedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+    FriendRequest:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        requester_auth_id:
+          type: "string"
+        receiver_auth_id:
+          type: "string"
+        status:
+          type: "string"
+          enum:
+            - "PENDING"
+            - "ACCEPTED"
+            - "REJECTED"
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"
+    Friend:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        friend_auth_id:
+          type: "string"
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"
+    Favorite:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        auth_id:
+          type: "string"
+        igdb_id:
+          type: "integer"
+          minimum: 1
+        created_at:
+          type: "string"
+          format: "date-time"
+    Notification:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        recipient_auth_id:
+          type: "string"
+        actor_auth_id:
+          type: "string"
+          nullable: true
+        type:
+          type: "string"
+        title:
+          type: "string"
+        body:
+          type: "string"
+        metadata:
+          type: "object"
+        event_id:
+          type: "string"
+          nullable: true
+        read_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+    Achievement:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        category:
+          type: "string"
+        metric:
+          type: "string"
+        threshold:
+          type: "integer"
+          nullable: true
+        durationSeconds:
+          type: "integer"
+          nullable: true
+        name:
+          type: "string"
+        description:
+          type: "string"
+    AchievementProgress:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        category:
+          type: "string"
+        metric:
+          type: "string"
+        threshold:
+          type: "integer"
+          nullable: true
+        durationSeconds:
+          type: "integer"
+          nullable: true
+        name:
+          type: "string"
+        description:
+          type: "string"
+        progress:
+          type: "integer"
+        unlocked:
+          type: "boolean"
+        unlockedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+    AchievementSummary:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+        registeredAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        counters:
+          type: "object"
+          properties:
+            reviews:
+              type: "integer"
+            comments:
+              type: "integer"
+            likes:
+              type: "integer"
+            friendships:
+              type: "integer"
+        achievements:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AchievementProgress"
+    Review:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        auth_id:
+          type: "string"
+        content:
+          type: "string"
+        image_url:
+          type: "string"
+          nullable: true
+        image_mime_type:
+          type: "string"
+          nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        has_image:
+          type: "boolean"
+        likes_count:
+          type: "integer"
+        liked_by_me:
+          type: "boolean"
+        igdb_id:
+          type: "integer"
+          minimum: 1
+        rating:
+          type: "integer"
+          minimum: 1
+          maximum: 5
+        title:
+          type: "string"
+          nullable: true
+        comments_count:
+          type: "integer"
+    Comment:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        auth_id:
+          type: "string"
+        content:
+          type: "string"
+        image_url:
+          type: "string"
+          nullable: true
+        image_mime_type:
+          type: "string"
+          nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        has_image:
+          type: "boolean"
+        likes_count:
+          type: "integer"
+        liked_by_me:
+          type: "boolean"
+        review_id:
+          type: "integer"
+          minimum: 1
+    Report:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        target_type:
+          type: "string"
+          enum:
+            - "USER"
+            - "REVIEW"
+            - "COMMENT"
+        target_id:
+          type: "string"
+        reason:
+          type: "string"
+          enum:
+            - "SPAM"
+            - "OFFENSIVE_CONTENT"
+            - "HARASSMENT"
+            - "HATE_SPEECH"
+            - "SEXUAL_CONTENT"
+            - "VIOLENCE"
+            - "SPOILER"
+            - "FAKE_PROFILE"
+            - "INAPPROPRIATE_IMAGE"
+            - "OTHER"
+        description:
+          type: "string"
+          nullable: true
+        status:
+          type: "string"
+          enum:
+            - "PENDING"
+            - "DISMISSED"
+            - "ACTION_TAKEN"
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"

@@ -1,0 +1,42 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Gateway"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-gateway."
+servers:
+  -
+    url: "http://localhost:8080"
+    description: "API Gateway local"
+tags:
+  -
+    name: "Salud"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "ok"
+                required:
+                  - "status"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"

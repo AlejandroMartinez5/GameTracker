@@ -1,0 +1,777 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Amistades"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-friends."
+servers:
+  -
+    url: "http://localhost:3006"
+    description: "ms-friends local"
+tags:
+  -
+    name: "Salud"
+  -
+    name: "Amistades"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                    enum:
+                      - "ms-friends funcionando"
+                required:
+                  - "message"
+  "/api/friends/admin/stats":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriendsStats"
+      summary: "Consultar estadísticas de amistades"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/user/{authId}/summary":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriendsSummary"
+      summary: "Consultar el resumen de amistades"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  authId:
+                    type: "string"
+                  friendsCount:
+                    type: "integer"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/user/{authId}":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getPublicFriends"
+      summary: "Listar amistades de un usuario"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Friend"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests":
+    post:
+      tags:
+        - "Amistades"
+      operationId: "sendFriendRequest"
+      summary: "Enviar una solicitud de amistad"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                receiverAuthId:
+                  type: "string"
+              required:
+                - "receiverAuthId"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/FriendRequest"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/incoming":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getIncomingFriendRequests"
+      summary: "Listar solicitudes recibidas"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/FriendRequest"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/outgoing":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getOutgoingFriendRequests"
+      summary: "Listar solicitudes enviadas"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/FriendRequest"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/{requestId}/accept":
+    put:
+      tags:
+        - "Amistades"
+      operationId: "acceptFriendRequest"
+      summary: "Aceptar una solicitud de amistad"
+      parameters:
+        -
+          name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/FriendRequest"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/{requestId}/reject":
+    put:
+      tags:
+        - "Amistades"
+      operationId: "rejectFriendRequest"
+      summary: "Rechazar una solicitud de amistad"
+      parameters:
+        -
+          name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/FriendRequest"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/requests/{requestId}":
+    delete:
+      tags:
+        - "Amistades"
+      operationId: "cancelFriendRequest"
+      summary: "Cancelar una solicitud de amistad"
+      parameters:
+        -
+          name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriends"
+      summary: "Listar mis amistades"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Friend"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/{otherAuthId}/status":
+    get:
+      tags:
+        - "Amistades"
+      operationId: "getFriendshipStatus"
+      summary: "Consultar el estado de una relación"
+      parameters:
+        -
+          name: "otherAuthId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                  relationship:
+                    type: "object"
+                    nullable: true
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/friends/{friendAuthId}":
+    delete:
+      tags:
+        - "Amistades"
+      operationId: "removeFriend"
+      summary: "Eliminar una amistad"
+      parameters:
+        -
+          name: "friendAuthId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    FriendRequest:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        requester_auth_id:
+          type: "string"
+        receiver_auth_id:
+          type: "string"
+        status:
+          type: "string"
+          enum:
+            - "PENDING"
+            - "ACCEPTED"
+            - "REJECTED"
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"
+    Friend:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        friend_auth_id:
+          type: "string"
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"

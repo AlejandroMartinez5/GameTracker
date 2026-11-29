@@ -1,0 +1,360 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Favoritos"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-user-library."
+servers:
+  -
+    url: "http://localhost:3010"
+    description: "ms-user-library local"
+tags:
+  -
+    name: "Salud"
+  -
+    name: "Favoritos"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                    enum:
+                      - "ms-user-library funcionando"
+                required:
+                  - "message"
+  "/api/favorites/admin/stats":
+    get:
+      tags:
+        - "Favoritos"
+      operationId: "getFavoritesStats"
+      summary: "Consultar estadísticas de favoritos"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/favorites":
+    post:
+      tags:
+        - "Favoritos"
+      operationId: "addFavorite"
+      summary: "Agregar un videojuego a favoritos"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                igdbId:
+                  type: "integer"
+                  minimum: 1
+              required:
+                - "igdbId"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Favorite"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    get:
+      tags:
+        - "Favoritos"
+      operationId: "getFavorites"
+      summary: "Listar mis favoritos"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Favorite"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/favorites/user/{authId}":
+    get:
+      tags:
+        - "Favoritos"
+      operationId: "getUserFavorites"
+      summary: "Listar favoritos de un usuario"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Favorite"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/favorites/{igdbId}":
+    delete:
+      tags:
+        - "Favoritos"
+      operationId: "removeFavorite"
+      summary: "Quitar un videojuego de favoritos"
+      parameters:
+        -
+          name: "igdbId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    Favorite:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        auth_id:
+          type: "string"
+        igdb_id:
+          type: "integer"
+          minimum: 1
+        created_at:
+          type: "string"
+          format: "date-time"

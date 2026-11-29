@@ -1,0 +1,2094 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Reseñas"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-reviews."
+servers:
+  -
+    url: "http://localhost:3005"
+    description: "ms-reviews local"
+tags:
+  -
+    name: "Salud"
+  -
+    name: "Reseñas"
+  -
+    name: "Rankings"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "ok"
+                required:
+                  - "status"
+        "503":
+          description: "Servicio no disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "unavailable"
+                required:
+                  - "status"
+  "/api/reviews":
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "createReview"
+      summary: "Crear una reseña"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                igdbId:
+                  type: "integer"
+                  minimum: 1
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "igdbId"
+                - "rating"
+                - "content"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                igdbId:
+                  type: "integer"
+                  minimum: 1
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "igdbId"
+                - "rating"
+                - "content"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Se requiere un correo electrónico verificado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+      description: "Requiere correo electrónico verificado. El campo image admite JPG o PNG, con un límite predeterminado de 5 MiB."
+  "/api/reviews/game/{igdbId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getGameReviews"
+      summary: "Listar reseñas de un videojuego"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "igdbId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviews:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Review"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                      summary:
+                        type: "object"
+                        properties:
+                          totalReviews:
+                            type: "integer"
+                          averageRating:
+                            type: "number"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/user/{authId}/summary":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getUserReviewsSummary"
+      summary: "Consultar el resumen de reseñas de un usuario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                      reviewsCount:
+                        type: "integer"
+                      totalLikesReceived:
+                        type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/user/{authId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getUserReviews"
+      summary: "Listar reseñas de un usuario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviews:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Review"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/admin/stats":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewsStats"
+      summary: "Consultar estadísticas de reseñas"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "days"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 365
+            default: 30
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 20
+            default: 5
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}/comments":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewComments"
+      summary: "Listar comentarios de una reseña"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      comments:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Comment"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "createComment"
+      summary: "Comentar una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "content"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                content:
+                  type: "string"
+                  minLength: 1
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "content"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Se requiere un correo electrónico verificado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+      description: "Requiere correo electrónico verificado. El campo image admite JPG o PNG, con un límite predeterminado de 5 MiB."
+  "/api/reviews/{reviewId}/likes":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewLikes"
+      summary: "Contar los «me gusta» de una reseña"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviewId:
+                        type: "integer"
+                        minimum: 1
+                      likesCount:
+                        type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}/like":
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "likeReview"
+      summary: "Dar «me gusta» a una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "unlikeReview"
+      summary: "Quitar mi «me gusta» de una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}/image":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReviewImage"
+      summary: "Descargar la imagen de una reseña"
+      security: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "image/jpeg":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/png":
+              schema:
+                type: "string"
+                format: "binary"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "addReviewImage"
+      summary: "Agregar una imagen a una reseña"
+      description: "Admite JPG o PNG. El límite predeterminado es de 5 MiB."
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "image"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviewId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                      review:
+                        $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "removeReviewImage"
+      summary: "Eliminar la imagen de una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reviewId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                        nullable: true
+                      review:
+                        $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/reviews/{reviewId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getReview"
+      summary: "Consultar una reseña"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    put:
+      tags:
+        - "Reseñas"
+      operationId: "updateReview"
+      summary: "Editar una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "rating"
+                - "content"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: "string"
+                  maxLength: 150
+                  nullable: true
+                content:
+                  type: "string"
+                  minLength: 1
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "rating"
+                - "content"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Review"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "deleteReview"
+      summary: "Eliminar una reseña"
+      parameters:
+        -
+          name: "reviewId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}/likes":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getCommentLikes"
+      summary: "Contar los «me gusta» de un comentario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      commentId:
+                        type: "integer"
+                        minimum: 1
+                      likesCount:
+                        type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}/like":
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "likeComment"
+      summary: "Dar «me gusta» a un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "unlikeComment"
+      summary: "Quitar mi «me gusta» de un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}/image":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getCommentImage"
+      summary: "Descargar la imagen de un comentario"
+      security: []
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "image/jpeg":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/png":
+              schema:
+                type: "string"
+                format: "binary"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    post:
+      tags:
+        - "Reseñas"
+      operationId: "addCommentImage"
+      summary: "Agregar una imagen a un comentario"
+      description: "Admite JPG o PNG. El límite predeterminado es de 5 MiB."
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                image:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "image"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      commentId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                      comment:
+                        $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "removeCommentImage"
+      summary: "Eliminar la imagen de un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      commentId:
+                        type: "integer"
+                        minimum: 1
+                      imageUrl:
+                        type: "string"
+                        nullable: true
+                      comment:
+                        $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/comments/{commentId}":
+    get:
+      tags:
+        - "Reseñas"
+      operationId: "getComment"
+      summary: "Consultar un comentario"
+      security:
+        - {}
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    put:
+      tags:
+        - "Reseñas"
+      operationId: "updateComment"
+      summary: "Editar un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                content:
+                  type: "string"
+                  minLength: 1
+              required:
+                - "content"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Comment"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+    delete:
+      tags:
+        - "Reseñas"
+      operationId: "deleteComment"
+      summary: "Eliminar un comentario"
+      parameters:
+        -
+          name: "commentId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/leaderboards/users":
+    get:
+      tags:
+        - "Rankings"
+      operationId: "getTopUsers"
+      summary: "Consultar el ranking de usuarios"
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "24h"
+              - "week"
+              - "month"
+              - "all"
+            default: "week"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      period:
+                        type: "string"
+                        enum:
+                          - "24h"
+                          - "week"
+                          - "month"
+                          - "all"
+                      limit:
+                        type: "integer"
+                        minimum: 1
+                      top:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_likes:
+                              type: "integer"
+                            comment_likes:
+                              type: "integer"
+                            total_likes:
+                              type: "integer"
+                      currentUser:
+                        type: "object"
+                        properties:
+                          rank:
+                            type: "integer"
+                            minimum: 1
+                          auth_id:
+                            type: "string"
+                          review_likes:
+                            type: "integer"
+                          comment_likes:
+                            type: "integer"
+                          total_likes:
+                            type: "integer"
+                        nullable: true
+                      currentUserEntries:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_likes:
+                              type: "integer"
+                            comment_likes:
+                              type: "integer"
+                            total_likes:
+                              type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/leaderboards/reviews":
+    get:
+      tags:
+        - "Rankings"
+      operationId: "getTopReviews"
+      summary: "Consultar el ranking de reseñas"
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "24h"
+              - "week"
+              - "month"
+              - "all"
+            default: "week"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      period:
+                        type: "string"
+                        enum:
+                          - "24h"
+                          - "week"
+                          - "month"
+                          - "all"
+                      limit:
+                        type: "integer"
+                        minimum: 1
+                      top:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            igdb_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                      currentUser:
+                        type: "object"
+                        properties:
+                          rank:
+                            type: "integer"
+                            minimum: 1
+                          auth_id:
+                            type: "string"
+                          review_id:
+                            type: "integer"
+                            minimum: 1
+                          igdb_id:
+                            type: "integer"
+                            minimum: 1
+                          likes_count:
+                            type: "integer"
+                        nullable: true
+                      currentUserEntries:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            igdb_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/leaderboards/comments":
+    get:
+      tags:
+        - "Rankings"
+      operationId: "getTopComments"
+      summary: "Consultar el ranking de comentarios"
+      parameters:
+        -
+          name: "period"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "24h"
+              - "week"
+              - "month"
+              - "all"
+            default: "week"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      period:
+                        type: "string"
+                        enum:
+                          - "24h"
+                          - "week"
+                          - "month"
+                          - "all"
+                      limit:
+                        type: "integer"
+                        minimum: 1
+                      top:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            comment_id:
+                              type: "integer"
+                              minimum: 1
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                      currentUser:
+                        type: "object"
+                        properties:
+                          rank:
+                            type: "integer"
+                            minimum: 1
+                          auth_id:
+                            type: "string"
+                          comment_id:
+                            type: "integer"
+                            minimum: 1
+                          review_id:
+                            type: "integer"
+                            minimum: 1
+                          likes_count:
+                            type: "integer"
+                        nullable: true
+                      currentUserEntries:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            rank:
+                              type: "integer"
+                              minimum: 1
+                            auth_id:
+                              type: "string"
+                            comment_id:
+                              type: "integer"
+                              minimum: 1
+                            review_id:
+                              type: "integer"
+                              minimum: 1
+                            likes_count:
+                              type: "integer"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    Review:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        auth_id:
+          type: "string"
+        content:
+          type: "string"
+        image_url:
+          type: "string"
+          nullable: true
+        image_mime_type:
+          type: "string"
+          nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        has_image:
+          type: "boolean"
+        likes_count:
+          type: "integer"
+        liked_by_me:
+          type: "boolean"
+        igdb_id:
+          type: "integer"
+          minimum: 1
+        rating:
+          type: "integer"
+          minimum: 1
+          maximum: 5
+        title:
+          type: "string"
+          nullable: true
+        comments_count:
+          type: "integer"
+    Comment:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        auth_id:
+          type: "string"
+        content:
+          type: "string"
+        image_url:
+          type: "string"
+          nullable: true
+        image_mime_type:
+          type: "string"
+          nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        has_image:
+          type: "boolean"
+        likes_count:
+          type: "integer"
+        liked_by_me:
+          type: "boolean"
+        review_id:
+          type: "integer"
+          minimum: 1

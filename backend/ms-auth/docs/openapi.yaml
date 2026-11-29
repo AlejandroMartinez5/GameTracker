@@ -1,0 +1,1601 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Autenticación"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-auth."
+servers:
+  -
+    url: "http://localhost:3003"
+    description: "ms-auth local"
+tags:
+  -
+    name: "Salud"
+  -
+    name: "Cuenta"
+  -
+    name: "Administración"
+  -
+    name: "Perfiles"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "ok"
+                required:
+                  - "status"
+        "503":
+          description: "Servicio no disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "unavailable"
+                required:
+                  - "status"
+  "/api/auth/login":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "login"
+      summary: "Iniciar sesión"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                  format: "password"
+              required:
+                - "email"
+                - "password"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  token:
+                    type: "string"
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "token"
+                  - "user"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/register":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "register"
+      summary: "Registrar una cuenta"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+              required:
+                - "email"
+                - "password"
+                - "username"
+                - "name"
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                password:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+                image:
+                  type: "string"
+                  format: "binary"
+                  description: "JPG o PNG. Límite predeterminado de 5 MiB."
+              required:
+                - "email"
+                - "password"
+                - "username"
+                - "name"
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "201":
+          description: "Cuenta creada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                  verification:
+                    $ref: "#/components/schemas/Verification"
+                required:
+                  - "user"
+                  - "verification"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/forgot-password":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "forgotPassword"
+      summary: "Solicitar un código de recuperación"
+      description: "Devuelve el mismo mensaje para una dirección registrada o desconocida."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+              required:
+                - "email"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/reset-password":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "resetPassword"
+      summary: "Restablecer la contraseña"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                code:
+                  type: "string"
+                  pattern: "^[0-9]{6}$"
+                  example: "012345"
+                token:
+                  type: "string"
+                  pattern: "^[0-9]{6}$"
+                  example: "012345"
+                  description: "Alias de code."
+                password:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+              required:
+                - "password"
+              anyOf:
+                -
+                  required:
+                    - "code"
+                -
+                  required:
+                    - "token"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/change-password":
+    put:
+      tags:
+        - "Cuenta"
+      operationId: "changePassword"
+      summary: "Cambiar la contraseña"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                currentPassword:
+                  type: "string"
+                  format: "password"
+                newPassword:
+                  type: "string"
+                  format: "password"
+                  minLength: 8
+                  maxLength: 30
+                  description: "Máximo 72 bytes en UTF-8."
+              required:
+                - "currentPassword"
+                - "newPassword"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/username":
+    put:
+      tags:
+        - "Cuenta"
+      operationId: "updateUsername"
+      summary: "Cambiar el nombre de usuario"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+              required:
+                - "username"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "user"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/me":
+    get:
+      tags:
+        - "Cuenta"
+      operationId: "getCurrentUser"
+      summary: "Consultar mi cuenta"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "user"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/me/profile":
+    patch:
+      tags:
+        - "Cuenta"
+      operationId: "updateProfile"
+      summary: "Actualizar mi perfil"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+              minProperties: 1
+          "multipart/form-data":
+            schema:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 100
+                username:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 25
+                image:
+                  type: "string"
+                  format: "binary"
+                  description: "JPG o PNG. Límite predeterminado de 5 MiB."
+              minProperties: 1
+            encoding:
+              image:
+                contentType: "image/jpeg, image/png"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - "user"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual de la cuenta."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/me/profile-image":
+    delete:
+      tags:
+        - "Cuenta"
+      operationId: "removeProfileImage"
+      summary: "Eliminar mi foto de perfil"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                        pattern: "^[0-9a-fA-F]{24}$"
+                      profileImage:
+                        type: "string"
+                        nullable: true
+                required:
+                  - "data"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/email-verification/resend":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "resendVerification"
+      summary: "Enviar otro código de verificación"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Verification"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "429":
+          description: "Debes esperar antes de solicitar otro código."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "503":
+          description: "El servicio de correo no está disponible."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/email-verification/verify":
+    post:
+      tags:
+        - "Cuenta"
+      operationId: "verifyEmail"
+      summary: "Verificar el correo electrónico"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                code:
+                  type: "string"
+                  pattern: "^[0-9]{6}$"
+                  example: "012345"
+              required:
+                - "code"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Verification"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/stats":
+    get:
+      tags:
+        - "Administración"
+      operationId: "getAdminStats"
+      summary: "Consultar estadísticas de administración"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      users:
+                        type: "object"
+                        additionalProperties: true
+                      moderation:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      reviews:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      favorites:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      friends:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      games:
+                        type: "object"
+                        additionalProperties: true
+                        nullable: true
+                      unavailableServices:
+                        type: "array"
+                        items:
+                          type: "string"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/status":
+    get:
+      tags:
+        - "Administración"
+      operationId: "getAccountStatus"
+      summary: "Consultar el estado de una cuenta"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AccountStatus"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/search":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "searchUsers"
+      summary: "Buscar usuarios"
+      parameters:
+        -
+          name: "q"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/PublicProfile"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/admin/search":
+    get:
+      tags:
+        - "Administración"
+      operationId: "searchAdminUsers"
+      summary: "Buscar usuarios como administrador"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "q"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/admin/users/{authId}":
+    get:
+      tags:
+        - "Administración"
+      operationId: "getAdminUser"
+      summary: "Consultar un usuario como administrador"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminUser"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/{username}":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "getProfileByUsername"
+      summary: "Consultar un perfil por nombre de usuario"
+      parameters:
+        -
+          name: "username"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ProfileDetails"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/{authId}/profile":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "getProfileById"
+      summary: "Consultar un perfil por ID"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ProfileDetails"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/users/{authId}/profile-image":
+    get:
+      tags:
+        - "Perfiles"
+      operationId: "getProfileImage"
+      summary: "Descargar una foto de perfil"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "image/jpeg":
+              schema:
+                type: "string"
+                format: "binary"
+            "image/png":
+              schema:
+                type: "string"
+                format: "binary"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/unban":
+    patch:
+      tags:
+        - "Administración"
+      operationId: "unbanUser"
+      summary: "Reactivar una cuenta"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminUser"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/{action}":
+    patch:
+      tags:
+        - "Administración"
+      operationId: "moderateUser"
+      summary: "Suspender o banear una cuenta"
+      description: "Requiere una cuenta activa con rol ADMIN. Para suspend, envía suspendedUntil con una fecha futura. Para ban, el cuerpo es opcional."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+        -
+          name: "action"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            enum:
+              - "suspend"
+              - "ban"
+      requestBody:
+        required: false
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                reason:
+                  type: "string"
+                  maxLength: 2000
+                  nullable: true
+                suspendedUntil:
+                  type: "string"
+                  format: "date-time"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                        pattern: "^[0-9a-fA-F]{24}$"
+                      accountStatus:
+                        type: "string"
+                        enum:
+                          - "ACTIVE"
+                          - "SUSPENDED"
+                          - "BANNED"
+                      suspendedUntil:
+                        type: "string"
+                        format: "date-time"
+                        nullable: true
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/{authId}/profile-photo":
+    delete:
+      tags:
+        - "Administración"
+      operationId: "removeUserPhoto"
+      summary: "Eliminar la foto de perfil de un usuario"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      authId:
+                        type: "string"
+                        pattern: "^[0-9a-fA-F]{24}$"
+                      profileImage:
+                        type: "string"
+                        nullable: true
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Credenciales inválidas o autenticación requerida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "La cuenta o el rol no permite esta acción."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    User:
+      type: "object"
+      properties:
+        _id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        email:
+          type: "string"
+          format: "email"
+        role:
+          type: "string"
+          enum:
+            - "USER"
+            - "ADMIN"
+        emailVerified:
+          type: "boolean"
+        accountStatus:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "SUSPENDED"
+            - "BANNED"
+    PublicProfile:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        createdAt:
+          type: "string"
+          format: "date-time"
+    ProfileDetails:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        createdAt:
+          type: "string"
+          format: "date-time"
+        reviews:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        library:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        friends:
+          type: "array"
+          items:
+            type: "object"
+            additionalProperties: true
+        reviewsPagination:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        libraryPagination:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        friendsPagination:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        reviewsSummary:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        friendsSummary:
+          type: "object"
+          additionalProperties: true
+          nullable: true
+        unavailableServices:
+          type: "array"
+          items:
+            type: "string"
+    AdminUser:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        accountStatus:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "SUSPENDED"
+            - "BANNED"
+        suspendedUntil:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderationReason:
+          type: "string"
+          nullable: true
+        moderatedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderatedByAuthId:
+          type: "string"
+          nullable: true
+        name:
+          type: "string"
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 25
+        profileImage:
+          type: "string"
+          nullable: true
+        email:
+          type: "string"
+          format: "email"
+        role:
+          type: "string"
+          enum:
+            - "USER"
+            - "ADMIN"
+        emailVerified:
+          type: "boolean"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+    AccountStatus:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        accountStatus:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "SUSPENDED"
+            - "BANNED"
+        suspendedUntil:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderationReason:
+          type: "string"
+          nullable: true
+        moderatedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        moderatedByAuthId:
+          type: "string"
+          nullable: true
+    Verification:
+      type: "object"
+      properties:
+        emailVerified:
+          type: "boolean"
+        message:
+          type: "string"
+        expiresIn:
+          type: "integer"
+          description: "Vigencia del código en segundos."
+      required:
+        - "emailVerified"
+        - "message"

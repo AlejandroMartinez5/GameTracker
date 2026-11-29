@@ -1,0 +1,642 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Moderación"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-moderation."
+servers:
+  -
+    url: "http://localhost:3007"
+    description: "ms-moderation local"
+tags:
+  -
+    name: "Salud"
+  -
+    name: "Moderación"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "ok"
+                required:
+                  - "status"
+        "503":
+          description: "Servicio no disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "unavailable"
+                required:
+                  - "status"
+  "/api/moderation/reports":
+    post:
+      tags:
+        - "Moderación"
+      operationId: "createReport"
+      summary: "Reportar un usuario, reseña o comentario"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                targetType:
+                  type: "string"
+                  enum:
+                    - "USER"
+                    - "REVIEW"
+                    - "COMMENT"
+                targetId:
+                  oneOf:
+                    -
+                      type: "string"
+                    -
+                      type: "integer"
+                      minimum: 1
+                reason:
+                  type: "string"
+                  enum:
+                    - "SPAM"
+                    - "OFFENSIVE_CONTENT"
+                    - "HARASSMENT"
+                    - "HATE_SPEECH"
+                    - "SEXUAL_CONTENT"
+                    - "VIOLENCE"
+                    - "SPOILER"
+                    - "FAKE_PROFILE"
+                    - "INAPPROPRIATE_IMAGE"
+                    - "OTHER"
+                description:
+                  type: "string"
+                  maxLength: 5000
+              required:
+                - "targetType"
+                - "targetId"
+                - "reason"
+      responses:
+        "201":
+          description: "Recurso creado."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Report"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/reports/my":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getMyReports"
+      summary: "Listar mis reportes"
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reports:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Report"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getAdminReports"
+      summary: "Listar reportes de moderación"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "PENDING"
+              - "DISMISSED"
+              - "ACTION_TAKEN"
+              - "ALL"
+            default: "PENDING"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                    properties:
+                      reports:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/Report"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/stats":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getModerationStats"
+      summary: "Consultar estadísticas de moderación"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports/{reportId}":
+    get:
+      tags:
+        - "Moderación"
+      operationId: "getAdminReport"
+      summary: "Consultar un reporte"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "reportId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    $ref: "#/components/schemas/Report"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports/{reportId}/dismiss":
+    post:
+      tags:
+        - "Moderación"
+      operationId: "dismissReport"
+      summary: "Descartar un reporte"
+      description: "Requiere el rol ADMIN."
+      parameters:
+        -
+          name: "reportId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                note:
+                  type: "string"
+                  maxLength: 2000
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/moderation/admin/reports/{reportId}/actions":
+    post:
+      tags:
+        - "Moderación"
+      operationId: "executeModerationAction"
+      summary: "Ejecutar una acción de moderación"
+      description: "Requiere el rol ADMIN. SUSPEND_USER requiere duration."
+      parameters:
+        -
+          name: "reportId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                actionType:
+                  type: "string"
+                  enum:
+                    - "DISMISS_REPORT"
+                    - "SUSPEND_USER"
+                    - "BAN_USER"
+                    - "DELETE_REVIEW"
+                    - "DELETE_COMMENT"
+                    - "REMOVE_PROFILE_IMAGE"
+                    - "REMOVE_REVIEW_IMAGE"
+                    - "REMOVE_COMMENT_IMAGE"
+                note:
+                  type: "string"
+                  maxLength: 2000
+                duration:
+                  type: "string"
+                  enum:
+                    - "1_DAY"
+                    - "3_DAYS"
+                    - "7_DAYS"
+                    - "30_DAYS"
+              required:
+                - "actionType"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  message:
+                    type: "string"
+                  data:
+                    type: "object"
+                required:
+                  - "message"
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "409":
+          description: "Conflicto con el estado actual del recurso."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    Report:
+      type: "object"
+      properties:
+        id:
+          type: "integer"
+          minimum: 1
+        target_type:
+          type: "string"
+          enum:
+            - "USER"
+            - "REVIEW"
+            - "COMMENT"
+        target_id:
+          type: "string"
+        reason:
+          type: "string"
+          enum:
+            - "SPAM"
+            - "OFFENSIVE_CONTENT"
+            - "HARASSMENT"
+            - "HATE_SPEECH"
+            - "SEXUAL_CONTENT"
+            - "VIOLENCE"
+            - "SPOILER"
+            - "FAKE_PROFILE"
+            - "INAPPROPRIATE_IMAGE"
+            - "OTHER"
+        description:
+          type: "string"
+          nullable: true
+        status:
+          type: "string"
+          enum:
+            - "PENDING"
+            - "DISMISSED"
+            - "ACTION_TAKEN"
+        created_at:
+          type: "string"
+          format: "date-time"
+        updated_at:
+          type: "string"
+          format: "date-time"

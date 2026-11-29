@@ -1,0 +1,526 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Videojuegos"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-games."
+servers:
+  -
+    url: "http://localhost:3009"
+    description: "ms-games local"
+tags:
+  -
+    name: "Salud"
+  -
+    name: "Videojuegos"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "ok"
+                required:
+                  - "status"
+  "/api/games/dashboard":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getDashboard"
+      summary: "Consultar el panel de videojuegos"
+      parameters:
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+        -
+          name: "genres"
+          in: "query"
+          required: false
+          schema:
+            type: "array"
+            items:
+              type: "string"
+            minItems: 1
+            maxItems: 10
+            example:
+              - "Action"
+              - "Adventure"
+              - "RPG"
+              - "Strategy"
+          style: "form"
+          explode: false
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  popular:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+                  byGenre:
+                    type: "object"
+                    additionalProperties:
+                      type: "array"
+                      items:
+                        $ref: "#/components/schemas/Game"
+                  genres:
+                    type: "array"
+                    items:
+                      type: "string"
+                  limit:
+                    type: "integer"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/admin/stats":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getGamesStats"
+      summary: "Consultar estadísticas de videojuegos"
+      description: "Requiere el rol ADMIN."
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                required:
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/search":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "searchGames"
+      summary: "Buscar videojuegos"
+      parameters:
+        -
+          name: "q"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  query:
+                    type: "string"
+                  source:
+                    type: "string"
+                    enum:
+                      - "cache"
+                      - "igdb"
+                  results:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/popular":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getPopularGames"
+      summary: "Listar videojuegos populares"
+      parameters:
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  source:
+                    type: "string"
+                    enum:
+                      - "cache"
+                      - "igdb"
+                  results:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/by-genre/{genre}":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getGamesByGenre"
+      summary: "Listar videojuegos por género"
+      parameters:
+        -
+          name: "genre"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  genre:
+                    type: "string"
+                  source:
+                    type: "string"
+                    enum:
+                      - "cache"
+                      - "igdb"
+                  results:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/games/{igdbId}":
+    get:
+      tags:
+        - "Videojuegos"
+      operationId: "getGameById"
+      summary: "Consultar un videojuego"
+      parameters:
+        -
+          name: "igdbId"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Game"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "404":
+          description: "Recurso no encontrado."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    Game:
+      type: "object"
+      properties:
+        igdbId:
+          type: "integer"
+          minimum: 1
+        name:
+          type: "string"
+          nullable: true
+        slug:
+          type: "string"
+          nullable: true
+        summary:
+          type: "string"
+          nullable: true
+        storyline:
+          type: "string"
+          nullable: true
+        firstReleaseDate:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        cover:
+          type: "object"
+          properties:
+            imageId:
+              type: "string"
+              nullable: true
+            url:
+              type: "string"
+              nullable: true
+        genres:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        platforms:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        gameModes:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        playerPerspectives:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        developers:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        publishers:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              igdbId:
+                type: "integer"
+                minimum: 1
+                nullable: true
+              name:
+                type: "string"
+                nullable: true
+        rating:
+          type: "number"
+          nullable: true
+        ratingCount:
+          type: "integer"
+          nullable: true
+        totalRating:
+          type: "number"
+          nullable: true
+        totalRatingCount:
+          type: "integer"
+          nullable: true
+        url:
+          type: "string"
+          nullable: true
+        lastSyncedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true

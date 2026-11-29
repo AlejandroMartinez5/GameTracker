@@ -1,0 +1,260 @@
+openapi: "3.0.3"
+info:
+  title: "GameTracker · Logros"
+  version: "1.0.0"
+  description: "Contrato HTTP de ms-achievements."
+servers:
+  -
+    url: "http://localhost:3011"
+    description: "ms-achievements local"
+tags:
+  -
+    name: "Salud"
+  -
+    name: "Logros"
+security:
+  -
+    bearerAuth: []
+paths:
+  "/health":
+    get:
+      tags:
+        - "Salud"
+      summary: "Consultar el estado del servicio"
+      security: []
+      responses:
+        "200":
+          description: "Servicio disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "ok"
+                required:
+                  - "status"
+        "503":
+          description: "Servicio no disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "unavailable"
+                required:
+                  - "status"
+  "/api/achievements":
+    get:
+      tags:
+        - "Logros"
+      operationId: "getAchievementCatalog"
+      summary: "Consultar el catálogo de logros"
+      security: []
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "array"
+                    items:
+                      $ref: "#/components/schemas/Achievement"
+                required:
+                  - "data"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/achievements/me":
+    get:
+      tags:
+        - "Logros"
+      operationId: "getMyAchievements"
+      summary: "Consultar mis logros"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AchievementSummary"
+                required:
+                  - "data"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+  "/api/achievements/users/{authId}":
+    get:
+      tags:
+        - "Logros"
+      operationId: "getUserAchievements"
+      summary: "Consultar los logros de un usuario"
+      parameters:
+        -
+          name: "authId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Operación completada."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AchievementSummary"
+                required:
+                  - "data"
+        "400":
+          description: "Solicitud inválida."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          description: "Autenticación requerida o JWT inválido."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          description: "Error interno del servidor."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Message:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+      required:
+        - "message"
+    Pagination:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+        total:
+          type: "integer"
+        totalPages:
+          type: "integer"
+        hasNextPage:
+          type: "boolean"
+        hasPreviousPage:
+          type: "boolean"
+        nextPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+        previousPage:
+          type: "integer"
+          minimum: 1
+          nullable: true
+    Achievement:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        category:
+          type: "string"
+        metric:
+          type: "string"
+        threshold:
+          type: "integer"
+          nullable: true
+        durationSeconds:
+          type: "integer"
+          nullable: true
+        name:
+          type: "string"
+        description:
+          type: "string"
+    AchievementProgress:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+        category:
+          type: "string"
+        metric:
+          type: "string"
+        threshold:
+          type: "integer"
+          nullable: true
+        durationSeconds:
+          type: "integer"
+          nullable: true
+        name:
+          type: "string"
+        description:
+          type: "string"
+        progress:
+          type: "integer"
+        unlocked:
+          type: "boolean"
+        unlockedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+    AchievementSummary:
+      type: "object"
+      properties:
+        authId:
+          type: "string"
+        registeredAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        counters:
+          type: "object"
+          properties:
+            reviews:
+              type: "integer"
+            comments:
+              type: "integer"
+            likes:
+              type: "integer"
+            friendships:
+              type: "integer"
+        achievements:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AchievementProgress"
