@@ -68,6 +68,19 @@ describe("getGameById", () => {
     await assert.rejects(service.getGameById(42), { status: 404 });
     assert.equal(repository.upsertGame.mock.callCount(), 0);
   });
+
+  it("devuelve el juego de Mongo si IGDB no está disponible", async (t) => {
+    const { service, repository, igdb } = buildService(t, {
+      repository: { findByIgdbId: async () => ({ igdbId: 42, name: game.name }) },
+      igdb: { getGameById: t.mock.fn(async () => { throw new Error("IGDB no disponible"); }) }
+    });
+
+    const result = await service.getGameById("42");
+
+    assert.equal(result.igdbId, 42);
+    assert.equal(igdb.getGameById.mock.callCount(), 1);
+    assert.equal(repository.upsertGame.mock.callCount(), 0);
+  });
 });
 
 describe("listados del catálogo", () => {
@@ -96,6 +109,20 @@ describe("listados del catálogo", () => {
       assert.deepEqual(result.results.map(({ igdbId }) => igdbId), [42]);
       assert.deepEqual(igdb[method].mock.calls[0].arguments, upstreamArgs);
       assert.equal(repository.upsertGame.mock.callCount(), 1);
+    });
+
+    it(method + " devuelve la caché parcial si IGDB no está disponible", async (t) => {
+      const { service, repository, igdb } = buildService(t, {
+        repository: { [cacheMethod]: t.mock.fn(async () => [cached]) },
+        igdb: { [method]: t.mock.fn(async () => { throw new Error("IGDB no disponible"); }) }
+      });
+
+      const result = await service[method](...input.slice(0, -1), "2");
+
+      assert.equal(result.source, "cache");
+      assert.deepEqual(result.results.map(({ igdbId }) => igdbId), [42]);
+      assert.equal(igdb[method].mock.callCount(), 1);
+      assert.equal(repository.upsertGame.mock.callCount(), 0);
     });
   }
 
