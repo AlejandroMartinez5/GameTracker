@@ -337,6 +337,8 @@ const getReviewLikes = async (reviewId) => {
 };
 
 module.exports = {
+  getPopularGames,
+  getRecentReviews,
   canEditReview,
   createReview,
   getReviewsByGame,
@@ -353,3 +355,41 @@ module.exports = {
   unlikeReview,
   getReviewLikes
 };
+
+async function enrichWithGames(items, token) {
+  const ids = [...new Set(items.map(item => item.igdb_id))];
+  const games = new Map();
+  // Bound upstream concurrency and fetch each game only once per page.
+  for (let i = 0; i < ids.length; i += 5) {
+    await Promise.all(ids.slice(i, i + 5).map(async igdbId => {
+      games.set(igdbId, await gamesClient.getGame({ igdbId, token }));
+    }));
+  }
+  return items.map(item => ({ ...item, game: games.get(item.igdb_id) }));
+}
+
+function discoveryPagination(query = {}) {
+  const params = getPaginationParams({ ...query, limit: query.limit === "" ? 20 : query.limit ?? 20 });
+  if (!Number.isSafeInteger(params.page) || !Number.isSafeInteger(params.offset)) {
+    throw createError("page esta fuera del rango permitido", 400);
+  }
+  return params;
+}
+
+async function getPopularGames(query, { token } = {}) {
+  const params = discoveryPagination(query);
+  const { items, total } = await reviewsRepository.findPopularGames(params);
+  return {
+    games: await enrichWithGames(items, token),
+    pagination: buildPaginationMeta({ ...params, total })
+  };
+}
+
+async function getRecentReviews(query, sort, user, { token } = {}) {
+  const params = discoveryPagination(query);
+  const { items, total } = await reviewsRepository.findRecentReviews(params, sort, user?.authId || null);
+  return {
+    reviews: await enrichWithGames(items, token),
+    pagination: buildPaginationMeta({ ...params, total })
+  };
+}

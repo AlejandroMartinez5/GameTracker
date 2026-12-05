@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS comment_likes (
 CREATE INDEX IF NOT EXISTS idx_reviews_igdb_created
 ON reviews (igdb_id, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_reviews_created_id
+ON reviews (created_at DESC, id DESC);
+
 CREATE INDEX IF NOT EXISTS idx_reviews_auth_created
 ON reviews (auth_id, created_at DESC);
 

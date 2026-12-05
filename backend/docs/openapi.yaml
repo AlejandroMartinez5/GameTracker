@@ -36,6 +36,171 @@ security:
   -
     bearerAuth: []
 paths:
+  "/api/reviews/games/popular":
+    get:
+      tags: ["Resenas"]
+      operationId: getPopularGamesByReviews
+      summary: "Juegos con mas resenas en GameTracker"
+      description: "Incluye solo juegos con resenas. Orden por reviews_count DESC, igdb_id ASC. Conteo historico, no popularidad de IGDB. Cada elemento incluye game con la respuesta completa de ms-games (null si devuelve 404). Las imagenes de resenas se entregan por image_url, no como binario. La ventana y el ranking se recalculan en cada peticion; cambios concurrentes pueden desplazar elementos entre paginas."
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: "Listado paginado; una pagina fuera de rango devuelve un arreglo vacio."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      games:
+                        type: array
+                        items:
+                          type: object
+                          description: "igdb_id, reviews_count, average_rating y game"
+                          additionalProperties: true
+                          properties:
+                            game:
+                              type: object
+                              nullable: true
+                              additionalProperties: true
+                      pagination:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                          totalPages: { type: integer }
+                          hasNextPage: { type: boolean }
+                          hasPreviousPage: { type: boolean }
+                          nextPage: { type: integer, nullable: true }
+                          previousPage: { type: integer, nullable: true }
+        "400":
+          description: "Paginacion invalida."
+        "401":
+          description: "Token ausente o invalido."
+        "502":
+          description: "No se pudo obtener la informacion de ms-games."
+  "/api/reviews/recent/popular":
+    get:
+      tags: ["Resenas"]
+      operationId: getRecentPopularReviews
+      summary: "Resenas de las ultimas 24 horas ordenadas por likes"
+      description: "Ventana movil de 24 horas sobre created_at, no updated_at. Orden por likes_count DESC, created_at DESC, id DESC; cuenta todos los likes recibidos. Cada elemento incluye game con la respuesta completa de ms-games (null si devuelve 404). Las imagenes de resenas se entregan por image_url, no como binario. La ventana y el ranking se recalculan en cada peticion; cambios concurrentes pueden desplazar elementos entre paginas."
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: "Listado paginado; una pagina fuera de rango devuelve un arreglo vacio."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      reviews:
+                        type: array
+                        items:
+                          type: object
+                          description: "Todos los campos publicos de la resena, likes_count, comments_count, liked_by_me y game"
+                          additionalProperties: true
+                          properties:
+                            game:
+                              type: object
+                              nullable: true
+                              additionalProperties: true
+                      pagination:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                          totalPages: { type: integer }
+                          hasNextPage: { type: boolean }
+                          hasPreviousPage: { type: boolean }
+                          nextPage: { type: integer, nullable: true }
+                          previousPage: { type: integer, nullable: true }
+        "400":
+          description: "Paginacion invalida."
+        "401":
+          description: "Token ausente o invalido."
+        "502":
+          description: "No se pudo obtener la informacion de ms-games."
+  "/api/reviews/recent":
+    get:
+      tags: ["Resenas"]
+      operationId: getRecentReviews
+      summary: "Resenas de las ultimas 24 horas ordenadas por fecha"
+      description: "Ventana movil de 24 horas sobre created_at, no updated_at. Orden por created_at DESC, id DESC; los likes no afectan el orden. Cada elemento incluye game con la respuesta completa de ms-games (null si devuelve 404). Las imagenes de resenas se entregan por image_url, no como binario. La ventana y el ranking se recalculan en cada peticion; cambios concurrentes pueden desplazar elementos entre paginas."
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: "Listado paginado; una pagina fuera de rango devuelve un arreglo vacio."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      reviews:
+                        type: array
+                        items:
+                          type: object
+                          description: "Todos los campos publicos de la resena, likes_count, comments_count, liked_by_me y game"
+                          additionalProperties: true
+                          properties:
+                            game:
+                              type: object
+                              nullable: true
+                              additionalProperties: true
+                      pagination:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                          totalPages: { type: integer }
+                          hasNextPage: { type: boolean }
+                          hasPreviousPage: { type: boolean }
+                          nextPage: { type: integer, nullable: true }
+                          previousPage: { type: integer, nullable: true }
+        "400":
+          description: "Paginacion invalida."
+        "401":
+          description: "Token ausente o invalido."
+        "502":
+          description: "No se pudo obtener la informacion de ms-games."
   "/api/auth/login":
     post:
       tags:

@@ -11,6 +11,10 @@ const { uploadImage } = require("../middlewares/upload.middleware");
 
 const router = express.Router();
 
+router.get("/games/popular", authenticateToken, reviewsController.getPopularGames);
+router.get("/recent/popular", authenticateToken, reviewsController.getRecentPopularReviews);
+router.get("/recent", authenticateToken, reviewsController.getRecentReviews);
+
 router.post(
   "/",
   authenticateToken,

@@ -407,6 +407,8 @@ const getAdminStats = async ({ days = 30, limit = 5 } = {}) => {
 };
 
 module.exports = {
+  findPopularGames,
+  findRecentReviews,
   createReview,
   findById,
   findByUserAndGame,
@@ -426,3 +428,44 @@ module.exports = {
   countLikes,
   getAdminStats
 };
+
+async function findPopularGames({ limit, offset }) {
+  const result = await pool.query(`
+    WITH ranked AS (
+      SELECT igdb_id, COUNT(*)::int AS reviews_count,
+        ROUND(AVG(rating)::numeric, 2)::float AS average_rating
+      FROM reviews GROUP BY igdb_id
+    ), page AS (
+      SELECT * FROM ranked ORDER BY reviews_count DESC, igdb_id ASC
+      LIMIT $1 OFFSET $2
+    )
+    SELECT (SELECT COUNT(*)::int FROM ranked) AS total,
+      COALESCE((SELECT json_agg(page ORDER BY reviews_count DESC, igdb_id ASC) FROM page), '[]'::json) AS items
+  `, [limit, offset]);
+  return result.rows[0];
+}
+
+async function findRecentReviews({ limit, offset }, sort, authId = null) {
+  const order = sort === "likes"
+    ? "likes_count DESC, created_at DESC, id DESC"
+    : "created_at DESC, id DESC";
+  const result = await pool.query(`
+    WITH recent AS (
+      SELECT ${reviewFields}
+      FROM reviews
+      WHERE created_at >= CURRENT_TIMESTAMP - INTERVAL '24 hours'
+        AND created_at <= CURRENT_TIMESTAMP
+    ), ranked AS (
+      SELECT r.*,
+        (SELECT COUNT(*)::int FROM review_likes l WHERE l.review_id = r.id) AS likes_count,
+        (SELECT COUNT(*)::int FROM comments c WHERE c.review_id = r.id) AS comments_count,
+        EXISTS (SELECT 1 FROM review_likes l WHERE l.review_id = r.id AND l.auth_id = $3) AS liked_by_me
+      FROM recent r
+    ), page AS (
+      SELECT * FROM ranked ORDER BY ${order} LIMIT $1 OFFSET $2
+    )
+    SELECT (SELECT COUNT(*)::int FROM recent) AS total,
+      COALESCE((SELECT json_agg(page ORDER BY ${order}) FROM page), '[]'::json) AS items
+  `, [limit, offset, authId]);
+  return result.rows[0];
+}

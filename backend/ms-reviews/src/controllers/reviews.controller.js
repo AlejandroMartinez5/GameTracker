@@ -228,6 +228,9 @@ const getReviewLikes = async (req, res) => {
 };
 
 module.exports = {
+  getPopularGames: discoveryController("games"),
+  getRecentPopularReviews: discoveryController("likes"),
+  getRecentReviews: discoveryController("recent"),
   createReview,
   getReviewsByGame,
   getReviewsByUser,
@@ -243,3 +246,17 @@ module.exports = {
   unlikeReview,
   getReviewLikes
 };
+
+function discoveryController(sort) {
+  return async (req, res) => {
+    try {
+      const options = { token: getToken(req) };
+      const data = sort === "games"
+        ? await reviewsService.getPopularGames(req.query, options)
+        : await reviewsService.getRecentReviews(req.query, sort, req.user, options);
+      return res.status(200).json({ message: "Listado obtenido correctamente", data });
+    } catch (error) {
+      return handleError(res, error, "Error al obtener el listado");
+    }
+  };
+}
