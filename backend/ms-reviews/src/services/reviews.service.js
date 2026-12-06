@@ -74,7 +74,7 @@ const canEditReview = (review, user) => {
 };
 
 const parseReviewSort = (sort) => {
-  if (sort === undefined || sort === null || sort === "") return "recent";
+  if (sort === undefined || sort === null || sort === "") return "likes";
 
   if (!REVIEW_SORTS.has(sort)) {
     throw createError("sort debe ser uno de: recent, oldest, likes", 400);
@@ -93,8 +93,6 @@ const getExistingReview = async (reviewId) => {
   return review;
 };
 
-// Una referencia ya usada por otras reseñas se considera validada;
-// solo la primera reseña de un videojuego se confirma contra ms-games.
 const ensureGameExists = async ({ igdbId, token }) => {
   const knownReviews = await reviewsRepository.countByGameId(igdbId);
 
@@ -148,7 +146,8 @@ const getReviewsByGame = async (igdbId, paginationQuery, user = null) => {
   const parsedIgdbId = parseId(igdbId, "igdbId");
   const paginationParams = getPaginationParams(paginationQuery);
   const sort = parseReviewSort(paginationQuery?.sort);
-  const findReviews = sort === "recent"
+  const hasExplicitSort = paginationQuery?.sort !== undefined && paginationQuery?.sort !== null && paginationQuery.sort !== "";
+  const findReviews = !hasExplicitSort && sort === "likes"
     ? reviewsRepository.findByGameId(parsedIgdbId, paginationParams, user?.authId || null)
     : reviewsRepository.findByGameId(
       parsedIgdbId,
@@ -183,7 +182,8 @@ const getReviewsByUser = async (authId, paginationQuery) => {
 
   const paginationParams = getPaginationParams(paginationQuery);
   const total = await reviewsRepository.countByUser(authId);
-  const reviews = await reviewsRepository.findByUser(authId, paginationParams);
+  const sort = parseReviewSort(paginationQuery?.sort);
+  const reviews = await reviewsRepository.findByUser(authId, paginationParams, sort);
 
   return {
     reviews,
@@ -379,7 +379,7 @@ module.exports = {
 async function enrichWithGames(items, token) {
   const ids = [...new Set(items.map(item => item.igdb_id))];
   const games = new Map();
-  // Bound upstream concurrency and fetch each game only once per page.
+
   for (let i = 0; i < ids.length; i += 5) {
     await Promise.all(ids.slice(i, i + 5).map(async igdbId => {
       games.set(igdbId, await gamesClient.getGame({ igdbId, token }));

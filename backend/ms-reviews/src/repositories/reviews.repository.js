@@ -90,7 +90,7 @@ const findByUserAndGame = async ({ authId, igdbId }) => {
   return toPublicReview(result.rows[0]);
 };
 
-const findByGameId = async (igdbId, { limit, offset }, authId = null, sort = "recent") => {
+const findByGameId = async (igdbId, { limit, offset }, authId = null, sort = "likes") => {
   const order = sort === "likes"
     ? "likes_count DESC, created_at DESC, id DESC"
     : sort === "oldest"
@@ -154,12 +154,21 @@ const getGameRatingSummary = async (igdbId) => {
   return result.rows[0];
 };
 
-const findByUser = async (authId, { limit, offset }) => {
+const findByUser = async (authId, { limit, offset }, sort = "likes") => {
+  const order = sort === "likes"
+    ? "likes_count DESC, created_at DESC, id DESC"
+    : sort === "oldest"
+      ? "created_at ASC, id ASC"
+      : "created_at DESC, id DESC";
   const query = `
-    SELECT ${reviewFields}
-    FROM reviews
-    WHERE auth_id = $1
-    ORDER BY created_at DESC
+    SELECT ranked_reviews.*
+    FROM (
+      SELECT ${reviewFields},
+        (SELECT COUNT(*)::int FROM review_likes l WHERE l.review_id = reviews.id) AS likes_count
+      FROM reviews
+      WHERE auth_id = $1
+    ) ranked_reviews
+    ORDER BY ${order}
     LIMIT $2 OFFSET $3
   `;
 

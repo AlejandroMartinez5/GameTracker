@@ -370,7 +370,7 @@ paths:
           schema:
             type: "string"
             enum: ["recent", "oldest", "likes"]
-            default: "recent"
+            default: "likes"
       responses:
         "200":
           description: "Operación completada."
