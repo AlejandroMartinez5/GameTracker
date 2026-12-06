@@ -90,18 +90,26 @@ const findByUserAndGame = async ({ authId, igdbId }) => {
   return toPublicReview(result.rows[0]);
 };
 
-const findByGameId = async (igdbId, { limit, offset }, authId = null) => {
+const findByGameId = async (igdbId, { limit, offset }, authId = null, sort = "recent") => {
+  const order = sort === "likes"
+    ? "likes_count DESC, created_at DESC, id DESC"
+    : sort === "oldest"
+      ? "created_at ASC, id ASC"
+      : "created_at DESC, id DESC";
   const query = `
-    WITH paginated_reviews AS (
-      SELECT ${reviewFields}
+    WITH ranked_reviews AS (
+      SELECT ${reviewFields},
+        (SELECT COUNT(*)::int FROM review_likes l WHERE l.review_id = reviews.id) AS likes_count
       FROM reviews
       WHERE igdb_id = $1
-      ORDER BY created_at DESC
+    ), paginated_reviews AS (
+      SELECT *
+      FROM ranked_reviews
+      ORDER BY ${order}
       LIMIT $2 OFFSET $3
     )
     SELECT
       r.*,
-      COALESCE(rl.likes_count, 0)::int AS likes_count,
       COALESCE(c.comments_count, 0)::int AS comments_count,
       EXISTS (
         SELECT 1
@@ -111,16 +119,11 @@ const findByGameId = async (igdbId, { limit, offset }, authId = null) => {
       ) AS liked_by_me
     FROM paginated_reviews r
     LEFT JOIN (
-      SELECT review_id, COUNT(*) AS likes_count
-      FROM review_likes
-      GROUP BY review_id
-    ) rl ON r.id = rl.review_id
-    LEFT JOIN (
       SELECT review_id, COUNT(*) AS comments_count
       FROM comments
       GROUP BY review_id
     ) c ON r.id = c.review_id
-    ORDER BY r.created_at DESC
+    ORDER BY ${order}
   `;
 
   const result = await pool.query(query, [igdbId, limit, offset, authId]);

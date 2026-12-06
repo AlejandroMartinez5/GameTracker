@@ -10,6 +10,7 @@ const REVIEW_EDIT_LIMIT_MINUTES =
   Number(process.env.REVIEW_EDIT_LIMIT_MINUTES) || 30;
 const MAX_TITLE_LENGTH = 150;
 const MAX_INTEGER = 2147483647;
+const REVIEW_SORTS = new Set(["recent", "oldest", "likes"]);
 
 const createError = (message, status) => {
   const error = new Error(message);
@@ -70,6 +71,16 @@ const isWithinEditWindow = (review) => {
 
 const canEditReview = (review, user) => {
   return isOwner(review, user) && isWithinEditWindow(review);
+};
+
+const parseReviewSort = (sort) => {
+  if (sort === undefined || sort === null || sort === "") return "recent";
+
+  if (!REVIEW_SORTS.has(sort)) {
+    throw createError("sort debe ser uno de: recent, oldest, likes", 400);
+  }
+
+  return sort;
 };
 
 const getExistingReview = async (reviewId) => {
@@ -136,10 +147,19 @@ const createReview = async (
 const getReviewsByGame = async (igdbId, paginationQuery, user = null) => {
   const parsedIgdbId = parseId(igdbId, "igdbId");
   const paginationParams = getPaginationParams(paginationQuery);
+  const sort = parseReviewSort(paginationQuery?.sort);
+  const findReviews = sort === "recent"
+    ? reviewsRepository.findByGameId(parsedIgdbId, paginationParams, user?.authId || null)
+    : reviewsRepository.findByGameId(
+      parsedIgdbId,
+      paginationParams,
+      user?.authId || null,
+      sort
+    );
 
   const [summary, reviews] = await Promise.all([
     reviewsRepository.getGameRatingSummary(parsedIgdbId),
-    reviewsRepository.findByGameId(parsedIgdbId, paginationParams, user?.authId || null)
+    findReviews
   ]);
 
   return {

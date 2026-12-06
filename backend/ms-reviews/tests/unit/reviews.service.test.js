@@ -172,6 +172,25 @@ describe("reviews.service", () => {
       assert.equal(find.mock.calls[0].arguments[2], null);
     });
 
+    it("pasa el orden solicitado para reseñas con más likes", async () => {
+      mock.method(reviewsRepository, "getGameRatingSummary", async () => ({
+        total_reviews: 0,
+        average_rating: null
+      }));
+      const find = mock.method(reviewsRepository, "findByGameId", async () => []);
+
+      await service.getReviewsByGame("1942", { sort: "likes" });
+
+      assert.equal(find.mock.calls[0].arguments[3], "likes");
+    });
+
+    it("rechaza un orden de reseñas inválido", async () => {
+      await assert.rejects(
+        service.getReviewsByGame("1942", { sort: "popular" }),
+        { status: 400 }
+      );
+    });
+
     it("rechaza un igdbId inválido", async () => {
       await assert.rejects(service.getReviewsByGame("x", {}), { status: 400 });
     });
