@@ -133,7 +133,7 @@ services:
       RATE_LIMIT_WINDOW_MS: "60000"
       RATE_LIMIT_MAX: "300"
     ports:
-      - "127.0.0.1:8080:8080"
+      - "${GATEWAY_BIND_HOST:-0.0.0.0}:8080:8080"
     depends_on:
       ms-auth:
         condition: service_healthy
@@ -157,6 +157,16 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  frontend:
+    build:
+      context: ${FRONTEND_PATH:-../GameTrackerFront/GameTracker-Frontend}
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_BIND_HOST:-0.0.0.0}:3000:80"
+    depends_on:
+      ms-gateway:
+        condition: service_healthy
 
   ms-auth:
     build:

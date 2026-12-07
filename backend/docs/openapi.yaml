@@ -36,6 +36,24 @@ security:
   -
     bearerAuth: []
 paths:
+  "/health":
+    get:
+      tags: ["Salud"]
+      operationId: "getGatewayHealth"
+      summary: "Consultar el estado del API Gateway"
+      security: []
+      responses:
+        "200":
+          description: "Gateway disponible. No implica que todos los microservicios estén disponibles."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
   "/api/reviews/games/popular":
     get:
       tags: ["Resenas"]
@@ -893,6 +911,39 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Message"
+  "/api/auth/admin/users/ids":
+    get:
+      tags: ["Administración"]
+      operationId: "getAllAuthIds"
+      summary: "Listar los identificadores de autenticación"
+      description: "Requiere una cuenta activa con rol ADMIN."
+      responses:
+        "200":
+          description: "Listado de identificadores."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          description: "Autenticación requerida o token inválido."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "500":
+          description: "Error interno del servidor."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
   "/api/auth/admin/users/{authId}/status":
     get:
       tags:
@@ -2929,6 +2980,53 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Message"
+  "/api/notifications/broadcast":
+    post:
+      tags: ["Notificaciones"]
+      operationId: "broadcastNotification"
+      summary: "Enviar una notificación a múltiples usuarios"
+      description: "Requiere el rol ADMIN."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, title, body]
+              properties:
+                type: { type: string, maxLength: 80 }
+                title: { type: string, maxLength: 140 }
+                body: { type: string, maxLength: 1000 }
+                metadata: { type: object }
+                eventId: { type: string, maxLength: 255 }
+      responses:
+        "201":
+          description: "Notificaciones creadas."
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          description: "Solicitud inválida."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "401":
+          description: "Autenticación requerida o token inválido."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "403":
+          description: "Permisos insuficientes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "500":
+          description: "Error interno del servidor."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
   "/api/notifications/unread-count":
     get:
       tags:
@@ -5628,26 +5726,6 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Message"
-  "/health":
-    get:
-      tags:
-        - "Salud"
-      summary: "Consultar el estado del servicio"
-      security: []
-      responses:
-        "200":
-          description: "Servicio disponible."
-          content:
-            "application/json":
-              schema:
-                type: "object"
-                properties:
-                  status:
-                    type: "string"
-                    enum:
-                      - "ok"
-                required:
-                  - "status"
 components:
   securitySchemes:
     bearerAuth:

@@ -30,12 +30,25 @@ paths:
               schema:
                 type: "object"
                 properties:
-                  message:
+                  status:
                     type: "string"
                     enum:
-                      - "ms-friends funcionando"
+                      - "ok"
                 required:
-                  - "message"
+                  - "status"
+        "503":
+          description: "PostgreSQL no está disponible."
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                required:
+                  - "status"
+                properties:
+                  status:
+                    type: "string"
+                    enum:
+                      - "unavailable"
   "/api/friends/admin/stats":
     get:
       tags:
