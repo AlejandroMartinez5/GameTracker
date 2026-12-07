@@ -1,5 +1,7 @@
 const reviewsRepository = require("../repositories/reviews.repository");
 const gamesClient = require("../clients/games.client");
+const friendsClient = require("../clients/friends.client");
+const authClient = require("../clients/auth.client");
 const events = require("../utils/events.util");
 const {
   getPaginationParams,
@@ -142,22 +144,62 @@ const createReview = async (
   }
 };
 
-const getReviewsByGame = async (igdbId, paginationQuery, user = null) => {
+const parseBooleanQuery = (value, fieldName) => {
+  if (value === undefined || value === null || value === "") return false;
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  throw createError(`${fieldName} debe ser true o false`, 400);
+};
+
+const getReviewsByGame = async (igdbId, paginationQuery, user = null, token = null) => {
   const parsedIgdbId = parseId(igdbId, "igdbId");
   const paginationParams = getPaginationParams(paginationQuery);
   const sort = parseReviewSort(paginationQuery?.sort);
+  const friendsOnly = parseBooleanQuery(paginationQuery?.friendsOnly, "friendsOnly");
+  const authorQuery = typeof paginationQuery?.author === "string"
+    ? paginationQuery.author.trim()
+    : "";
+
+  if ((friendsOnly || authorQuery) && (!user?.authId || !token)) {
+    throw createError("Debes iniciar sesión para filtrar reseñas", 401);
+  }
+
+  const [friendAuthIds, matchingUsers] = await Promise.all([
+    friendsOnly ? friendsClient.getFriendAuthIds({ authId: user.authId, token }) : null,
+    authorQuery ? authClient.searchUsers({ query: authorQuery, token }) : null
+  ]);
+
+  let authorIds = null;
+  if (friendsOnly || authorQuery) {
+    const friendIds = friendsOnly ? friendAuthIds : null;
+    const userIds = authorQuery ? matchingUsers.map((matchedUser) => matchedUser.authId) : null;
+    authorIds = friendIds && userIds
+      ? friendIds.filter((friendId) => userIds.includes(friendId))
+      : (friendIds || userIds);
+  }
+
   const hasExplicitSort = paginationQuery?.sort !== undefined && paginationQuery?.sort !== null && paginationQuery.sort !== "";
-  const findReviews = !hasExplicitSort && sort === "likes"
-    ? reviewsRepository.findByGameId(parsedIgdbId, paginationParams, user?.authId || null)
+  const findReviews = authorIds === null
+    ? (!hasExplicitSort && sort === "likes"
+      ? reviewsRepository.findByGameId(parsedIgdbId, paginationParams, user?.authId || null)
+      : reviewsRepository.findByGameId(
+        parsedIgdbId,
+        paginationParams,
+        user?.authId || null,
+        sort
+      ))
     : reviewsRepository.findByGameId(
       parsedIgdbId,
       paginationParams,
       user?.authId || null,
-      sort
+      sort,
+      authorIds
     );
 
   const [summary, reviews] = await Promise.all([
-    reviewsRepository.getGameRatingSummary(parsedIgdbId),
+    authorIds === null
+      ? reviewsRepository.getGameRatingSummary(parsedIgdbId)
+      : reviewsRepository.getGameRatingSummary(parsedIgdbId, authorIds),
     findReviews
   ]);
 

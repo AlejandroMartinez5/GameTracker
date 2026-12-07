@@ -90,23 +90,28 @@ const findByUserAndGame = async ({ authId, igdbId }) => {
   return toPublicReview(result.rows[0]);
 };
 
-const findByGameId = async (igdbId, { limit, offset }, authId = null, sort = "likes") => {
+const findByGameId = async (igdbId, { limit, offset }, authId = null, sort = "likes", authorIds = null) => {
   const order = sort === "likes"
     ? "likes_count DESC, created_at DESC, id DESC"
     : sort === "oldest"
       ? "created_at ASC, id ASC"
       : "created_at DESC, id DESC";
+  const authorFilter = Array.isArray(authorIds) ? "AND auth_id = ANY($2::text[])" : "";
+  const limitParam = Array.isArray(authorIds) ? "$3" : "$2";
+  const offsetParam = Array.isArray(authorIds) ? "$4" : "$3";
+  const likedByParam = Array.isArray(authorIds) ? "$5" : "$4";
   const query = `
     WITH ranked_reviews AS (
       SELECT ${reviewFields},
         (SELECT COUNT(*)::int FROM review_likes l WHERE l.review_id = reviews.id) AS likes_count
       FROM reviews
       WHERE igdb_id = $1
+        ${authorFilter}
     ), paginated_reviews AS (
       SELECT *
       FROM ranked_reviews
       ORDER BY ${order}
-      LIMIT $2 OFFSET $3
+      LIMIT ${limitParam} OFFSET ${offsetParam}
     )
     SELECT
       r.*,
@@ -115,7 +120,7 @@ const findByGameId = async (igdbId, { limit, offset }, authId = null, sort = "li
         SELECT 1
         FROM review_likes user_like
         WHERE user_like.review_id = r.id
-          AND user_like.auth_id = $4
+          AND user_like.auth_id = ${likedByParam}
       ) AS liked_by_me
     FROM paginated_reviews r
     LEFT JOIN (
@@ -126,7 +131,10 @@ const findByGameId = async (igdbId, { limit, offset }, authId = null, sort = "li
     ORDER BY ${order}
   `;
 
-  const result = await pool.query(query, [igdbId, limit, offset, authId]);
+  const params = Array.isArray(authorIds)
+    ? [igdbId, authorIds, limit, offset, authId]
+    : [igdbId, limit, offset, authId];
+  const result = await pool.query(query, params);
   return result.rows;
 };
 
@@ -141,16 +149,21 @@ const countByGameId = async (igdbId) => {
   return Number(result.rows[0].total);
 };
 
-const getGameRatingSummary = async (igdbId) => {
+const getGameRatingSummary = async (igdbId, authorIds = null) => {
+  const authorFilter = Array.isArray(authorIds) ? "AND auth_id = ANY($2::text[])" : "";
   const query = `
     SELECT
       COUNT(*)::int AS total_reviews,
       COALESCE(ROUND(AVG(rating)::numeric, 2), 0)::float AS average_rating
     FROM reviews
     WHERE igdb_id = $1
+      ${authorFilter}
   `;
 
-  const result = await pool.query(query, [igdbId]);
+  const result = await pool.query(
+    query,
+    Array.isArray(authorIds) ? [igdbId, authorIds] : [igdbId]
+  );
   return result.rows[0];
 };
 

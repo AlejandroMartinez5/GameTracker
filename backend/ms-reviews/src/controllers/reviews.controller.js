@@ -45,7 +45,8 @@ const getReviewsByGame = async (req, res) => {
     const result = await reviewsService.getReviewsByGame(
       req.params.igdbId,
       req.query,
-      req.user
+      req.user,
+      getToken(req)
     );
 
     return res.status(200).json({

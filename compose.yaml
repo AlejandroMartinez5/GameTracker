@@ -382,6 +382,8 @@ services:
       DATABASE_URL: postgresql://gametracker:${REVIEWS_DB_PASSWORD:-gametracker_dev}@reviews-db:5432/gametracker_reviews
       JWT_PUBLIC_KEY_PATH: /app/src/keys/public.pem
       GAMES_SERVICE_URL: http://ms-games:3009/api/games
+      FRIENDS_SERVICE_URL: http://ms-friends:3006/api/friends
+      AUTH_SERVICE_URL: http://ms-auth:3003/api/auth
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-gametracker}:${RABBITMQ_PASSWORD:-gametracker_dev}@rabbitmq:5672
       SERVICE_TIMEOUT_MS: "10000"
       MAX_IMAGE_UPLOAD_BYTES: ${MAX_IMAGE_UPLOAD_BYTES:-5242880}
@@ -395,6 +397,8 @@ services:
       ms-auth:
         condition: service_healthy
       ms-games:
+        condition: service_healthy
+      ms-friends:
         condition: service_healthy
     volumes:
       - type: bind
