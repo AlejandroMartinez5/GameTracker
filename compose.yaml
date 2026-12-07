@@ -303,6 +303,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       DATABASE_URL: postgresql://gametracker:${NOTIFICATIONS_DB_PASSWORD:-gametracker_dev}@notifications-db:5432/gametracker_notifications
       JWT_PUBLIC_KEY_PATH: /app/keys/public.pem
+      AUTH_SERVICE_URL: http://ms-auth:3003/api/auth
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-gametracker}:${RABBITMQ_PASSWORD:-gametracker_dev}@rabbitmq:5672
       NOTIFICATIONS_RETENTION_DAYS: "30"
       NOTIFICATIONS_CLEANUP_INTERVAL_HOURS: "24"

@@ -461,6 +461,10 @@ async function getAdminStats() {
   return userRepository.getAdminStats();
 }
 
+async function getAllAuthIds() {
+  return userRepository.findAllAuthIds();
+}
+
 async function searchUsers(query, { admin = false, limit = 20 } = {}) {
   if (!isNonEmptyString(query)) {
     throw createError("El término de búsqueda es obligatorio", 400);
@@ -592,6 +596,7 @@ module.exports = {
   changePassword,
   unbanUser,
   getAdminStats: getGlobalAdminStats,
+  getAllAuthIds,
   searchUsers,
   getPublicProfileByUsername,
   getPublicProfile,

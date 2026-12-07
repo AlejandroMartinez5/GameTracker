@@ -22,6 +22,8 @@ const findByEmail = email => User.findOne({ email: normalize(email) }).exec();
 const findByUsername = username => User.findOne({ username: normalize(username) }).exec();
 
 const findById = id => User.findById(id).exec();
+const findAllAuthIds = () => User.find({}, { _id: 1 }).lean().exec()
+  .then(users => users.map(user => String(user._id)));
 
 const findCredentialsByEmail = email => User.findOne({ email: normalize(email) }).select('+password').exec();
 
@@ -156,6 +158,7 @@ module.exports = {
   findByEmail,
   findByUsername,
   findById,
+  findAllAuthIds,
   findCredentialsByEmail,
   findCredentialsById,
   setPasswordResetToken,

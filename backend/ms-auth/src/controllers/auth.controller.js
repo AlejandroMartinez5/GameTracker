@@ -84,6 +84,10 @@ const getAdminStats = async (req, res) => res.json({
   data: await service.getAdminStats(req.get('authorization')?.split(' ')[1])
 });
 
+const getAllAuthIds = async (_req, res) => res.json({
+  data: await service.getAllAuthIds()
+});
+
 const searchUsers = async (req, res) => res.json({
   data: await service.searchUsers(req.query.q, { limit: req.query.limit })
 });
@@ -132,6 +136,7 @@ module.exports = {
   getProfileImage,
   unbanUser,
   getAdminStats,
+  getAllAuthIds,
   searchUsers,
   searchAdminUsers,
   getPublicProfileByUsername,

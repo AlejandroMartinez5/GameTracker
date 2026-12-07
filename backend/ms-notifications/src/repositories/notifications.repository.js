@@ -11,6 +11,25 @@ const create = async ({ recipientAuthId, actorAuthId = null, type, title, body, 
   return result.rows[0] || null;
 };
 
+const createMany = async (notifications) => {
+  if (!notifications.length) return 0;
+  const values = [];
+  const placeholders = notifications.map((notification, index) => {
+    const offset = index * 7;
+    values.push(notification.recipientAuthId, notification.actorAuthId || null,
+      notification.type, notification.title, notification.body,
+      JSON.stringify(notification.metadata || {}), notification.eventId || null);
+    return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7})`;
+  });
+  const result = await pool.query(
+    `INSERT INTO notifications (recipient_auth_id, actor_auth_id, type, title, body, metadata, event_id)
+     VALUES ${placeholders.join(",")}
+     ON CONFLICT (event_id) WHERE event_id IS NOT NULL DO NOTHING`,
+    values
+  );
+  return result.rowCount;
+};
+
 const buildConditions = (authId, filters) => {
   const values = [authId];
   const conditions = ["recipient_auth_id = $1"];
@@ -71,5 +90,5 @@ const deleteOlderThanDays = async (days) => {
   return result.rowCount;
 };
 
-module.exports = { create, countByRecipient, findByRecipient, countUnread, markAsRead, markAllAsRead, remove, deleteOlderThanDays };
+module.exports = { create, createMany, countByRecipient, findByRecipient, countUnread, markAsRead, markAllAsRead, remove, deleteOlderThanDays };
 

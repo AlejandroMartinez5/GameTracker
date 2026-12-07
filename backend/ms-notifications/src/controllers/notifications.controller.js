@@ -14,6 +14,12 @@ const createNotification = handle(async (req) => ({
   message: "Notificación creada correctamente",
   data: await service.createNotification({ ...req.body, actorAuthId: req.body?.actorAuthId || req.user.authId })
 }));
+const broadcastNotification = handle(async (req) => ({
+  status: 201,
+  message: "Notificación enviada a todos los usuarios",
+  data: await service.broadcastNotification({ ...req.body, actorAuthId: req.user.authId },
+    (req.get("authorization") || "").split(" ")[1])
+}));
 const getNotifications = handle(async (req) => ({ message: "Notificaciones obtenidas correctamente", ...(await service.getNotifications(req.user.authId, req.query)) }));
 const getUnreadCount = handle(async (req) => service.getUnreadCount(req.user.authId));
 const markAsRead = handle(async (req) => ({ message: "Notificación marcada como leída", data: await service.markAsRead(req.user.authId, req.params.notificationId) }));
@@ -22,6 +28,7 @@ const deleteNotification = handle(async (req) => { await service.deleteNotificat
 
 module.exports = {
   createNotification,
+  broadcastNotification,
   getNotifications,
   getUnreadCount,
   markAsRead,

@@ -17,6 +17,7 @@ router.post('/email-verification/resend', authenticate, controller.resendVerific
 router.post('/email-verification/verify', authenticate, controller.verifyEmail);
 
 router.get('/admin/stats', authenticate, moderation.requireActiveUser, moderation.requireAdmin, controller.getAdminStats);
+router.get('/admin/users/ids', authenticate, moderation.requireActiveUser, moderation.requireAdmin, controller.getAllAuthIds);
 router.get('/admin/users/:authId/status', authenticate, moderation.requireActiveUser, moderation.requireAdmin, controller.getAccountStatus);
 
 router.get('/users/search', authenticate, moderation.requireActiveUser, controller.searchUsers);
